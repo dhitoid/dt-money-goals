@@ -13,6 +13,7 @@ export interface FinanceTransaction {
 }
 
 export interface Goal {
+  id: string
   name: string
   target: number
   saved: number
