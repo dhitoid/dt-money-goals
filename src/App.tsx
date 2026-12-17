@@ -16,6 +16,12 @@ const money = (n: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0
 }).format(n)
 
+const formatAmountInput = (value: string) => {
+  const digits = value.replace(/\D/g, '')
+  if (!digits) return ''
+  return new Intl.NumberFormat('id-ID').format(Number(digits))
+}
+
 const initialChart = [
   { day: 'Sen', income: 0, expense: 0 }, { day: 'Sel', income: 0, expense: 0 },
   { day: 'Rab', income: 0, expense: 0 }, { day: 'Kam', income: 0, expense: 0 },
@@ -56,7 +62,7 @@ export default function App() {
   })
 
   function addTransaction() {
-    const amount = Number(form.amount)
+    const amount = Number(form.amount.replace(/\D/g, ''))
     if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) return
     const item: FinanceTransaction = {
       id: crypto.randomUUID(), title: form.title.trim(), amount,
@@ -187,7 +193,20 @@ export default function App() {
         <div className="modal-head"><div><span className="eyebrow">CATAT KEUANGAN</span><h2>Tambah transaksi</h2></div><button className="icon-btn" onClick={() => setShowForm(false)} aria-label="Tutup"><X size={19}/></button></div>
         <div className="type-switch"><button className={form.type === 'income' ? 'selected income-selected' : ''} onClick={() => setForm({ ...form, type: 'income' })}>Pemasukan</button><button className={form.type === 'expense' ? 'selected expense-selected' : ''} onClick={() => setForm({ ...form, type: 'expense' })}>Pengeluaran</button></div>
         <label>Nama transaksi<input value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="Contoh: Penjualan kartu NFC"/></label>
-        <label>Nominal (Rp)<input type="number" inputMode="numeric" min="1" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} placeholder="Contoh: 250000"/></label>
+        <label>Nominal (Rp)
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            value={form.amount}
+            onChange={e => setForm({
+              ...form,
+              amount: formatAmountInput(e.target.value)
+            })}
+            placeholder="Contoh: 250.000"
+          />
+        </label>
         <div className="form-row"><label>Kategori<select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}><option>Penjualan</option><option>Komisi</option><option>Jasa</option><option>Operasional</option><option>Makan & minum</option><option>Transportasi</option><option>Lainnya</option></select></label><label>Sumber<select value={form.source} onChange={e => setForm({ ...form, source: e.target.value })}><option>DT NFC ID</option><option>Properti</option><option>Jasa Digital</option><option>Pribadi</option><option>Lainnya</option></select></label></div>
         <label>Tanggal<input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/></label>
         <button className="primary-btn submit-btn" onClick={addTransaction}>Simpan transaksi</button>
