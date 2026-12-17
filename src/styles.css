@@ -52,3 +52,201 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: .3px;
 }
+/* =========================================
+   DT MONEY GOALS — DELETE & MULTI GOALS
+   ========================================= */
+.goals-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.goal-card {
+  max-width: none;
+  padding: 23px;
+}
+
+.goal-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 17px;
+}
+
+.goal-card-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.goal-card h2 {
+  font: 700 19px Manrope;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.goal-update-btn {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.goal-deadline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8993a2;
+  font-size: 10px;
+  margin: 15px 0 0;
+}
+
+.goal-empty {
+  padding: 45px 20px;
+}
+
+.goal-empty .primary-btn {
+  margin: 12px auto 0;
+}
+
+.transaction-delete-btn {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  background: #fff5f5;
+  color: #d56e78;
+  opacity: .85;
+}
+
+.transaction-delete-btn:active,
+.delete-icon-btn:active {
+  transform: scale(.94);
+}
+
+.delete-icon-btn {
+  color: #d56e78;
+  background: #fff3f3;
+}
+
+.confirm-backdrop {
+  z-index: 80;
+}
+
+.confirm-modal {
+  max-width: 390px;
+  text-align: center;
+  padding: 25px;
+}
+
+.confirm-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: #fff2e9;
+  color: #e18a42;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 17px;
+}
+
+.confirm-content h2 {
+  font: 700 19px Manrope;
+  margin: 7px 0;
+}
+
+.confirm-content > p {
+  color: #8993a2;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 8px 0 16px;
+}
+
+.delete-preview {
+  background: #f7f8fa;
+  border: 1px solid #edf0f4;
+  border-radius: 11px;
+  padding: 13px;
+  text-align: left;
+  margin-bottom: 18px;
+}
+
+.delete-preview strong,
+.delete-preview span {
+  display: block;
+}
+
+.delete-preview strong {
+  color: #263244;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.delete-preview span {
+  color: #929aa8;
+  font-size: 10px;
+  margin-top: 5px;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.confirm-actions button {
+  min-height: 42px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.cancel-delete-btn {
+  background: #f3f5f7;
+}
+
+.delete-confirm-btn {
+  border: 0;
+  background: #d94c58;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.delete-confirm-btn:active {
+  background: #bd3946;
+}
+
+.report-summary {
+  padding: 20px;
+}
+
+@media(max-width:700px) {
+  .goals-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .goal-card {
+    padding: 19px;
+  }
+
+  .confirm-modal {
+    width: 100%;
+    padding: 21px;
+  }
+
+  .transaction-delete-btn {
+    opacity: 1;
+  }
+
+  .transaction-row {
+    min-width: 0;
+  }
+
+  .transaction-info {
+    flex: 1;
+  }
+
+  .transaction-row > strong {
+    flex-shrink: 0;
+  }
+}
