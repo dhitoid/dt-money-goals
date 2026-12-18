@@ -3,50 +3,49 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './styles.css'
 
-// Daftarkan PWA Service Worker
+// PWA Service Worker Registration
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then(registration => {
-        console.log('DT MONEY GOALS PWA aktif:', registration.scope)
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js')
 
-        // Periksa pembaruan aplikasi
-        registration.update()
+      console.log('DT MONEY GOALS PWA aktif:', registration.scope)
 
-        // Periksa versi baru secara berkala saat aplikasi aktif
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            registration.update()
+      // Periksa pembaruan saat aplikasi dibuka
+      await registration.update()
+
+      // Periksa pembaruan saat pengguna kembali ke aplikasi
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          registration.update()
+        }
+      })
+
+      // Aktifkan Service Worker versi baru
+      registration.addEventListener('updatefound', () => {
+        const newWorker = registration.installing
+        if (!newWorker) return
+
+        newWorker.addEventListener('statechange', () => {
+          if (
+            newWorker.state === 'installed' &&
+            navigator.serviceWorker.controller
+          ) {
+            newWorker.postMessage({ type: 'SKIP_WAITING' })
           }
         })
-
-        // Terapkan service worker baru setelah tersedia
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration.installing
-
-          if (!newWorker) return
-
-          newWorker.addEventListener('statechange', () => {
-            if (
-              newWorker.state === 'installed' &&
-              navigator.serviceWorker.controller
-            ) {
-              newWorker.postMessage({ type: 'SKIP_WAITING' })
-            }
-          })
-        })
       })
-      .catch(error => {
-        console.error('PWA gagal diaktifkan:', error)
-      })
+    } catch (error) {
+      console.error('PWA gagal diaktifkan:', error)
+    }
   })
 
-  // Muat ulang ketika service worker baru mengambil alih
+  // Muat ulang aplikasi setelah Service Worker baru aktif
   let refreshing = false
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing) return
+
     refreshing = true
     window.location.reload()
   })
