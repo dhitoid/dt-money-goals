@@ -162,8 +162,13 @@ export default function FinanceApp({ user }: { user: User }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [connectionStatus, setConnectionStatus] = useState<
-    'checking' | 'online' | 'offline'
+    'checking' | 'online' | 'offline' | 'server'
   >('checking')
+  const [connectionCheckedAt, setConnectionCheckedAt] =
+    useState<Date | null>(null)
+  const [showConnectionDetails, setShowConnectionDetails] =
+    useState(false)
+  const [manualChecking, setManualChecking] = useState(false)
 
   const [query, setQuery] = useState('')
   const [reportMonth, setReportMonth] =
@@ -173,88 +178,176 @@ export default function FinanceApp({ user }: { user: User }) {
   const [goalForm, setGoalForm] = useState(emptyGoalForm)
 
   // =========================================
-  // INTERNET CONNECTION MONITOR
+  // SMART CONNECTION MONITOR
   // =========================================
-  
   useEffect(() => {
     let active = true
     let checking = false
-  
+    let timeoutId: number | undefined
+
     async function checkConnection() {
       if (checking) return
       checking = true
-  
+
       if (!navigator.onLine) {
-        if (active) setConnectionStatus('offline')
+        if (active) {
+          setConnectionStatus('offline')
+          setConnectionCheckedAt(new Date())
+          setManualChecking(false)
+        }
+
         checking = false
         return
       }
-  
+
+      const controller = new AbortController()
+
+      timeoutId = window.setTimeout(() => {
+        controller.abort()
+      }, 10000)
+
       try {
         const { error } = await supabase
           .from('transactions')
           .select('id')
           .limit(1)
-  
+          .abortSignal(controller.signal)
+
         if (!active) return
-  
-        const message = error?.message?.toLowerCase() || ''
-  
-        const networkError =
-          message.includes('failed to fetch') ||
-          message.includes('networkerror') ||
-          message.includes('load failed') ||
-          message.includes('timeout')
-  
+
+        if (error) {
+          // Server memberikan respons HTTP:
+          // internet tersedia, tetapi layanan bermasalah.
+          if (typeof error.code === 'string' || typeof error.status === 'number') {
+            setConnectionStatus('server')
+          } else {
+            setConnectionStatus('offline')
+          }
+        } else {
+          setConnectionStatus('online')
+        }
+      } catch (error) {
+        if (!active) return
+
+        console.warn('Pemeriksaan koneksi gagal:', error)
+
         setConnectionStatus(
-          networkError ? 'offline' : 'online'
+          navigator.onLine ? 'offline' : 'offline'
         )
-      } catch {
-        if (active) setConnectionStatus('offline')
       } finally {
+        if (timeoutId !== undefined) {
+          window.clearTimeout(timeoutId)
+        }
+
+        if (active) {
+          setConnectionCheckedAt(new Date())
+          setManualChecking(false)
+        }
+
         checking = false
       }
     }
-  
+
     function handleOnline() {
       checkConnection()
     }
-  
+
     function handleOffline() {
       setConnectionStatus('offline')
+      setConnectionCheckedAt(new Date())
+      setManualChecking(false)
     }
-  
+
     function handleVisibility() {
       if (document.visibilityState === 'visible') {
         checkConnection()
       }
     }
-  
+
     checkConnection()
-  
+
     const interval = window.setInterval(
       checkConnection,
-      30000
+      15000
     )
-  
+
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+
     document.addEventListener(
       'visibilitychange',
       handleVisibility
     )
-  
+
+    window.addEventListener('focus', handleVisibility)
+
     return () => {
       active = false
+
       window.clearInterval(interval)
+
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId)
+      }
+
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+
       document.removeEventListener(
         'visibilitychange',
         handleVisibility
       )
+
+      window.removeEventListener('focus', handleVisibility)
     }
   }, [])
+
+  async function refreshConnection() {
+    if (manualChecking) return
+
+    setManualChecking(true)
+    setConnectionStatus('checking')
+
+    if (!navigator.onLine) {
+      setConnectionStatus('offline')
+      setConnectionCheckedAt(new Date())
+      setManualChecking(false)
+      return
+    }
+
+    try {
+      const controller = new AbortController()
+
+      const timeout = window.setTimeout(
+        () => controller.abort(),
+        10000
+      )
+
+      const { error } = await supabase
+        .from('transactions')
+        .select('id')
+        .limit(1)
+        .abortSignal(controller.signal)
+
+      window.clearTimeout(timeout)
+
+      if (error) {
+        setConnectionStatus(
+          typeof error.code === 'string' ||
+          typeof error.status === 'number'
+            ? 'server'
+            : 'offline'
+        )
+      } else {
+        setConnectionStatus('online')
+      }
+    } catch {
+      setConnectionStatus('offline')
+    } finally {
+      setConnectionCheckedAt(new Date())
+      setManualChecking(false)
+    }
+  }
 
   // =========================================
   // LOAD DATA DARI SUPABASE
@@ -1314,62 +1407,73 @@ export default function FinanceApp({ user }: { user: User }) {
           </div>
 
           <div className="top-actions">
-            <div
-              title={
-                connectionStatus === 'online'
-                  ? 'Internet dan Supabase terhubung'
-                  : connectionStatus === 'offline'
-                    ? 'Koneksi internet terputus'
-                    : 'Memeriksa koneksi...'
-              }
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 7,
-                padding: '8px 11px',
-                borderRadius: 30,
-                fontSize: 11,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                background:
-                  connectionStatus === 'online'
-                    ? 'rgba(32,183,122,0.10)'
-                    : connectionStatus === 'offline'
-                      ? 'rgba(225,80,90,0.10)'
-                      : 'rgba(150,150,150,0.10)',
-                color:
-                  connectionStatus === 'online'
-                    ? '#159765'
-                    : connectionStatus === 'offline'
-                      ? '#dc4c57'
-                      : '#9299a8',
-                border:
-                  `1px solid ${
-                    connectionStatus === 'online'
-                      ? 'rgba(32,183,122,0.20)'
-                      : connectionStatus === 'offline'
-                        ? 'rgba(225,80,90,0.20)'
-                        : 'rgba(150,150,150,0.15)'
-                  }`,
-              }}
-            >
-              {connectionStatus === 'online' ? (
-                <Wifi size={14} />
-              ) : connectionStatus === 'offline' ? (
-                <WifiOff size={14} />
-              ) : (
-                <LoaderCircle
-                  size={14}
-                  style={{ animation: 'dtSpin 1s linear infinite' }}
-                />
-              )}
-            
-              {connectionStatus === 'online'
-                ? 'Online'
-                : connectionStatus === 'offline'
-                  ? 'Offline'
-                  : 'Memeriksa'}
-            </div>
+
+  <button
+    type="button"
+    onClick={() =>
+      setShowConnectionDetails(value => !value)
+    }
+    aria-expanded={showConnectionDetails}
+    aria-label="Detail koneksi internet"
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 7,
+      padding: '8px 11px',
+      borderRadius: 30,
+      fontSize: 11,
+      fontWeight: 700,
+      whiteSpace: 'nowrap',
+      cursor: 'pointer',
+      background:
+        connectionStatus === 'online'
+          ? 'rgba(32,183,122,0.10)'
+          : connectionStatus === 'offline'
+            ? 'rgba(225,80,90,0.10)'
+            : connectionStatus === 'server'
+              ? 'rgba(235,170,50,0.12)'
+              : 'rgba(150,150,150,0.10)',
+      color:
+        connectionStatus === 'online'
+          ? '#159765'
+          : connectionStatus === 'offline'
+            ? '#dc4c57'
+            : connectionStatus === 'server'
+              ? '#c28a20'
+              : '#9299a8',
+      border:
+        `1px solid ${
+          connectionStatus === 'online'
+            ? 'rgba(32,183,122,0.20)'
+            : connectionStatus === 'offline'
+              ? 'rgba(225,80,90,0.20)'
+              : connectionStatus === 'server'
+                ? 'rgba(235,170,50,0.25)'
+                : 'rgba(150,150,150,0.15)'
+        }`,
+    }}
+  >
+    {connectionStatus === 'online' ? (
+      <Wifi size={14} />
+    ) : connectionStatus === 'offline' ? (
+      <WifiOff size={14} />
+    ) : (
+      <LoaderCircle
+        size={14}
+        style={{
+          animation: 'dtSpin 1s linear infinite',
+        }}
+      />
+    )}
+
+    {connectionStatus === 'online'
+      ? 'Online'
+      : connectionStatus === 'offline'
+        ? 'Offline'
+        : connectionStatus === 'server'
+          ? 'Gangguan'
+          : 'Memeriksa'}
+  </button>
             <div className="date-chip">
               <CalendarDays size={15} />
               <span>
@@ -1409,6 +1513,132 @@ export default function FinanceApp({ user }: { user: User }) {
             </button>
           </div>
         </header>
+
+
+  {/* SMART CONNECTION DETAILS */}
+  {showConnectionDetails && (
+    <div
+      className="panel"
+      style={{
+        margin: '12px 16px',
+        padding: 16,
+        maxWidth: 380,
+        marginLeft: 'auto',
+        borderRadius: 16,
+        boxShadow: '0 12px 35px rgba(15,23,42,0.08)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <div
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 13,
+            display: 'grid',
+            placeItems: 'center',
+            background:
+              connectionStatus === 'online'
+                ? 'rgba(32,183,122,0.12)'
+                : connectionStatus === 'offline'
+                  ? 'rgba(225,80,90,0.12)'
+                  : connectionStatus === 'server'
+                    ? 'rgba(235,170,50,0.14)'
+                    : 'rgba(150,150,150,0.12)',
+            color:
+              connectionStatus === 'online'
+                ? '#159765'
+                : connectionStatus === 'offline'
+                  ? '#dc4c57'
+                  : connectionStatus === 'server'
+                    ? '#c28a20'
+                    : '#9299a8',
+          }}
+        >
+          {connectionStatus === 'online' ? (
+            <Wifi size={21} />
+          ) : connectionStatus === 'offline' ? (
+            <WifiOff size={21} />
+          ) : (
+            <LoaderCircle size={21} />
+          )}
+        </div>
+
+        <div style={{ flex: 1 }}>
+          <strong>
+            {connectionStatus === 'online'
+              ? 'Koneksi stabil'
+              : connectionStatus === 'offline'
+                ? 'Tidak ada koneksi'
+                : connectionStatus === 'server'
+                  ? 'Gangguan layanan'
+                  : 'Memeriksa koneksi'}
+          </strong>
+
+          <p
+            style={{
+              margin: '4px 0 0',
+              fontSize: 12,
+              opacity: 0.7,
+            }}
+          >
+            {connectionStatus === 'online'
+              ? 'Internet dan Supabase dapat diakses.'
+              : connectionStatus === 'offline'
+                ? 'Periksa Wi-Fi atau data seluler.'
+                : connectionStatus === 'server'
+                  ? 'Internet tersedia, tetapi Supabase memberikan respons error.'
+                  : 'Sedang menguji koneksi internet.'}
+          </p>
+        </div>
+      </div>
+
+      <div
+        style={{
+          marginTop: 16,
+          paddingTop: 12,
+          borderTop: '1px solid rgba(130,130,130,0.15)',
+          fontSize: 11,
+          opacity: 0.7,
+        }}
+      >
+        Pemeriksaan terakhir:
+        <strong style={{ display: 'block', marginTop: 4 }}>
+          {connectionCheckedAt
+            ? connectionCheckedAt.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })
+            : 'Belum tersedia'}
+        </strong>
+      </div>
+
+      <button
+        className="soft-btn full-btn"
+        style={{ marginTop: 13 }}
+        onClick={refreshConnection}
+        disabled={manualChecking}
+      >
+        <LoaderCircle
+          size={15}
+          style={{
+            animation: manualChecking
+              ? 'dtSpin 1s linear infinite'
+              : 'none',
+          }}
+        />
+        {manualChecking
+          ? 'Memeriksa...'
+          : 'Periksa sekarang'}
+      </button>
+    </div>
+  )}
 
         {/* NOTIFICATION PANEL */}
         {showNotifications && (
