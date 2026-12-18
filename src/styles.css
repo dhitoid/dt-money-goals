@@ -478,3 +478,146 @@
     font-size: 21px;
   }
 }
+
+/* =========================================
+   DT MONEY GOALS — FINANCIAL REPORT UPGRADE
+========================================= */
+
+.report-filter-panel {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.report-filter-panel p {
+  margin: 5px 0 0;
+}
+
+.report-filter-panel input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--border, #e8ebf0);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.report-period-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+.report-period-heading h3 {
+  margin: 5px 0 0;
+}
+
+.report-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-soft, #f7f8fa);
+  margin: 16px 0 20px;
+}
+
+.report-highlight span {
+  font-size: 12px;
+  color: var(--muted, #8b93a1);
+}
+
+.report-highlight strong {
+  font-size: 17px;
+}
+
+.report-highlight b {
+  font-size: 20px;
+}
+
+.category-report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.category-report-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.category-report-top,
+.category-report-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.category-report-top strong {
+  font-size: 13px;
+}
+
+.category-report-top span,
+.category-report-bottom {
+  font-size: 12px;
+  color: var(--muted, #8b93a1);
+}
+
+.category-report-bottom small {
+  font-size: 11px;
+}
+
+.report-detail-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 0;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border, #e8ebf0);
+}
+
+.report-detail-totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.report-detail-totals span {
+  color: var(--muted, #8b93a1);
+  font-size: 12px;
+}
+
+.report-detail-totals strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .report-filter-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .report-filter-panel input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .report-period-heading {
+    align-items: flex-start;
+  }
+
+  .report-detail-totals {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
