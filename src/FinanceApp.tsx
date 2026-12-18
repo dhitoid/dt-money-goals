@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
@@ -78,6 +77,7 @@ export default function FinanceApp({ user }: { user: User }) {
   const [loadError, setLoadError] = useState('')
 
   const [query, setQuery] = useState('')
+  const [reportMonth, setReportMonth] = useState(getLocalDate().slice(0, 7))
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null)
 
   const [form, setForm] = useState({
@@ -184,6 +184,67 @@ export default function FinanceApp({ user }: { user: User }) {
       .toLowerCase()
       .includes(query.toLowerCase())
   )
+
+  // ANALISIS LAPORAN KEUANGAN
+  const reportTransactions = visible.filter(t =>
+    t.date.startsWith(reportMonth)
+  )
+  
+  const reportIncome = reportTransactions
+    .filter(t => t.type === 'income')
+    .reduce((sum, t) => sum + t.amount, 0)
+  
+  const reportExpense = reportTransactions
+    .filter(t => t.type === 'expense')
+    .reduce((sum, t) => sum + t.amount, 0)
+  
+  const reportNet = reportIncome - reportExpense
+  
+  const expenseCategories = Object.values(
+    reportTransactions
+      .filter(t => t.type === 'expense')
+      .reduce((result, transaction) => {
+        const category = transaction.category || 'Lainnya'
+  
+        if (!result[category]) {
+          result[category] = {
+            name: category,
+            amount: 0,
+            count: 0,
+          }
+        }
+  
+        result[category].amount += transaction.amount
+        result[category].count += 1
+  
+        return result
+      }, {} as Record<string, { name: string; amount: number; count: number }>)
+  ).sort((a, b) => b.amount - a.amount)
+  
+  const highestExpenseCategory = expenseCategories[0]
+  
+  const monthlyTrend = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (5 - index))
+  
+    const key = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+    ].join('-')
+  
+    const monthTransactions = visible.filter(t => t.date.startsWith(key))
+  
+    return {
+      month: date.toLocaleDateString('id-ID', { month: 'short' }),
+      income: monthTransactions
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0),
+      expense: monthTransactions
+        .filter(t => t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0),
+    }
+  })
 
   const chartData = initialChart.map((d, i) => {
     const day = new Date()
@@ -566,6 +627,52 @@ export default function FinanceApp({ user }: { user: User }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+// EKSPOR LAPORAN BULANAN CSV
+function exportReportCSV() {
+  if (reportTransactions.length === 0) {
+    window.alert('Belum ada transaksi pada periode ini.')
+    return
+  }
+
+  const rows = [
+    ['Tanggal', 'Nama Transaksi', 'Jenis', 'Kategori', 'Sumber', 'Workspace', 'Nominal'],
+    ...reportTransactions.map(t => [
+      t.date,
+      t.title,
+      t.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+      t.category,
+      t.source,
+      space === 'personal' ? 'Personal Finance' : 'Business Finance',
+      String(t.amount),
+    ]),
+  ]
+
+  const csv = rows
+    .map(row =>
+      row.map(value =>
+        `"${String(value).replace(/"/g, '""')}"`
+      ).join(',')
+    )
+    .join('\r\n')
+
+  const blob = new Blob(
+    ['\uFEFF' + csv],
+    { type: 'text/csv;charset=utf-8;' }
+  )
+
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+
+  link.href = url
+  link.download = `dt-money-goals-laporan-${space}-${reportMonth}.csv`
+
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  URL.revokeObjectURL(url)
+}
+
   // LOGOUT AKUN
   async function handleLogout() {
     if (loggingOut) return
@@ -919,24 +1026,263 @@ export default function FinanceApp({ user }: { user: User }) {
           </div>
         )}
 
-        {page === 'Laporan' && (
-          <div className="content">
-            <div className="page-intro">
-              <div><h2>Laporan keuangan</h2><p>Ringkasan berdasarkan transaksi yang sudah dicatat.</p></div>
+{page === 'Laporan' && (
+  <motion.div
+    className="content"
+    initial={{ opacity: 0, y: 8 }}
+    animate={{ opacity: 1, y: 0 }}
+  >
+    <div className="page-intro">
+      <div>
+        <h2>Laporan keuangan</h2>
+        <p>Analisis pemasukan, pengeluaran, dan arus kas.</p>
+      </div>
+
+      <button
+        className="soft-btn"
+        onClick={exportReportCSV}
+        disabled={reportTransactions.length === 0}
+      >
+        <Download size={16} /> Ekspor CSV
+      </button>
+    </div>
+
+    <div className="panel report-filter-panel">
+      <div>
+        <strong>Periode laporan</strong>
+        <p className="muted-text">
+          Pilih bulan yang ingin dianalisis.
+        </p>
+      </div>
+
+      <input
+        type="month"
+        value={reportMonth}
+        onChange={e => setReportMonth(e.target.value)}
+        max={getLocalDate().slice(0, 7)}
+        aria-label="Pilih bulan laporan"
+      />
+    </div>
+
+    <div className="report-period-heading">
+      <div>
+        <span className="eyebrow">RINGKASAN PERIODE</span>
+        <h3>
+          {new Date(reportMonth + '-01T00:00:00').toLocaleDateString(
+            'id-ID',
+            { month: 'long', year: 'numeric' }
+          )}
+        </h3>
+      </div>
+
+      <span className="period-pill">
+        {reportTransactions.length} transaksi
+      </span>
+    </div>
+
+    <section className="stats-grid">
+      <StatCard
+        title="Total pemasukan"
+        value={money(reportIncome)}
+        icon={<TrendingUp size={18} />}
+        tone="green"
+        note="Pada periode terpilih"
+      />
+
+      <StatCard
+        title="Total pengeluaran"
+        value={money(reportExpense)}
+        icon={<ArrowUpRight size={18} />}
+        tone="red"
+        note="Pada periode terpilih"
+      />
+
+      <StatCard
+        title="Selisih bersih"
+        value={money(reportNet)}
+        icon={<Wallet size={18} />}
+        tone="blue"
+        note="Pemasukan dikurangi pengeluaran"
+      />
+    </section>
+
+    <section className="dashboard-grid">
+      <div className="panel chart-panel">
+        <div className="panel-heading">
+          <div>
+            <h3>Tren arus kas</h3>
+            <p>Perbandingan 6 bulan terakhir</p>
+          </div>
+          <span className="subtle-pill">6 bulan</span>
+        </div>
+
+        <div className="chart-legend">
+          <span><i className="dot green-dot" /> Pemasukan</span>
+          <span><i className="dot red-dot" /> Pengeluaran</span>
+        </div>
+
+        <div className="chart-wrap">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={monthlyTrend}
+              margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="reportIncomeFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#20b77a" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#20b77a" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+
+              <CartesianGrid stroke="#edf0f5" vertical={false} />
+
+              <XAxis
+                dataKey="month"
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: '#9299a8', fontSize: 11 }}
+              />
+
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: '#9299a8', fontSize: 10 }}
+                tickFormatter={v =>
+                  v >= 1000000
+                    ? `${v / 1000000}jt`
+                    : v >= 1000
+                      ? `${v / 1000}k`
+                      : String(v)
+                }
+              />
+
+              <Tooltip formatter={v => money(Number(v))} />
+
+              <Area
+                type="monotone"
+                dataKey="income"
+                name="Pemasukan"
+                stroke="#20b77a"
+                strokeWidth={2.5}
+                fill="url(#reportIncomeFill)"
+              />
+
+              <Area
+                type="monotone"
+                dataKey="expense"
+                name="Pengeluaran"
+                stroke="#e17d83"
+                strokeWidth={2.5}
+                fill="transparent"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="panel report-summary">
+        <div className="panel-heading">
+          <div>
+            <h3>Analisis pengeluaran</h3>
+            <p>Pengeluaran berdasarkan kategori</p>
+          </div>
+          <div className="goal-icon">
+            <ChartNoAxesCombined size={19} />
+          </div>
+        </div>
+
+        {expenseCategories.length > 0 ? (
+          <>
+            <div className="report-highlight">
+              <span>Kategori pengeluaran terbesar</span>
+              <strong>{highestExpenseCategory.name}</strong>
+              <b>{money(highestExpenseCategory.amount)}</b>
             </div>
-            <section className="stats-grid">
-              <StatCard title="Pemasukan" value={money(income)} icon={<TrendingUp size={18}/>} tone="green"/>
-              <StatCard title="Pengeluaran" value={money(expense)} icon={<ArrowUpRight size={18}/>} tone="red"/>
-              <StatCard title="Selisih bersih" value={money(net)} icon={<Wallet size={18}/>} tone="blue"/>
-            </section>
-            <div className="panel report-summary">
-              <h3>Ringkasan workspace</h3>
-              <p className="muted-text">
-                Total {visible.length} transaksi tercatat pada {space === 'personal' ? 'Personal Finance' : 'Business Finance'}.
-              </p>
+
+            <div className="category-report-list">
+              {expenseCategories.map(category => {
+                const percentage = reportExpense > 0
+                  ? Math.round(category.amount / reportExpense * 100)
+                  : 0
+
+                return (
+                  <div className="category-report-item" key={category.name}>
+                    <div className="category-report-top">
+                      <strong>{category.name}</strong>
+                      <span>{percentage}%</span>
+                    </div>
+
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+
+                    <div className="category-report-bottom">
+                      <span>{money(category.amount)}</span>
+                      <small>{category.count} transaksi</small>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
+          </>
+        ) : (
+          <div className="empty-state">
+            <strong>Belum ada pengeluaran</strong>
+            <p>Data kategori akan muncul setelah kamu mencatat pengeluaran.</p>
           </div>
         )}
+      </div>
+    </section>
+
+    <div className="panel report-summary">
+      <div className="panel-heading">
+        <div>
+          <h3>Detail laporan</h3>
+          <p>Daftar transaksi pada periode terpilih.</p>
+        </div>
+        <span className="subtle-pill">
+          {reportTransactions.length} data
+        </span>
+      </div>
+
+      {reportTransactions.length > 0 ? (
+        <>
+          <div className="report-detail-totals">
+            <div>
+              <span>Pemasukan</span>
+              <strong className="amount-income">{money(reportIncome)}</strong>
+            </div>
+            <div>
+              <span>Pengeluaran</span>
+              <strong className="amount-expense">{money(reportExpense)}</strong>
+            </div>
+            <div>
+              <span>Saldo bersih</span>
+              <strong>{money(reportNet)}</strong>
+            </div>
+          </div>
+
+          <TransactionList
+            items={reportTransactions}
+            onDelete={requestDeleteTransaction}
+            onEdit={openEditTransaction}
+          />
+        </>
+      ) : (
+        <div className="empty-state">
+          <div className="empty-icon">
+            <ReceiptText size={22} />
+          </div>
+          <strong>Belum ada transaksi pada periode ini</strong>
+          <p>Silakan pilih bulan lain atau tambahkan transaksi baru.</p>
+        </div>
+      )}
+    </div>
+  </motion.div>
+)}
 
         {page === 'Pengaturan' && (
           <div className="content">
