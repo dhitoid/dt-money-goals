@@ -218,11 +218,11 @@ export default function FinanceApp({ user }: { user: User }) {
         if (error) {
           // Server memberikan respons HTTP:
           // internet tersedia, tetapi layanan bermasalah.
-          if (typeof error.code === 'string' || typeof error.status === 'number') {
-            setConnectionStatus('server')
-          } else {
-            setConnectionStatus('offline')
-          }
+        const status = (error as { status?: number }).status
+        
+        setConnectionStatus(
+          typeof status === 'number' ? 'server' : 'offline'
+        )
         } else {
           setConnectionStatus('online')
         }
