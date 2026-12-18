@@ -1,19 +1,19 @@
-import { useMemo, useState, type ReactNode } from 'react'
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { supabase } from './lib/supabase'
 import { motion } from 'framer-motion'
 import {
   ArrowDownLeft, ArrowUpRight, BriefcaseBusiness, ChartNoAxesCombined,
   ChevronDown, CircleHelp, Download, LayoutDashboard, Menu, Plus,
   Search, Settings, Target, Wallet, X, Laptop, Building2, CreditCard,
   TrendingUp, ReceiptText, CalendarDays, Sparkles, SlidersHorizontal,
-  Trash2, AlertTriangle, Pencil
+  Trash2, AlertTriangle, Pencil, LogOut
 } from 'lucide-react'
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts'
 import type { FinanceTransaction, Goal, SpaceType, TransactionType } from './types'
-import {
-  loadGoals, loadTransactions, saveGoals, saveTransactions
-} from './storage'
 
 const money = (n: number) => new Intl.NumberFormat('id-ID', {
   style: 'currency',
@@ -28,6 +28,12 @@ const formatAmountInput = (value: string) => {
 }
 
 const parseAmount = (value: string) => Number(value.replace(/\D/g, ''))
+
+const getLocalDate = () => {
+  const now = new Date()
+  const offset = now.getTimezoneOffset()
+  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10)
+}
 
 const initialChart = [
   { day: 'Sen', income: 0, expense: 0 },
@@ -53,7 +59,7 @@ const emptyGoalForm = {
   deadline: '',
 }
 
-export default function FinanceApp() {
+export default function FinanceApp({ user }: { user: User }) {
   const [page, setPage] = useState<Page>('Overview')
   const [space, setSpace] = useState<SpaceType>('personal')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -62,8 +68,13 @@ export default function FinanceApp() {
   const [showGoalForm, setShowGoalForm] = useState(false)
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>(null)
 
-  const [transactions, setTransactions] = useState<FinanceTransaction[]>(loadTransactions)
-  const [goals, setGoals] = useState<Goal[]>(loadGoals)
+  const [transactions, setTransactions] = useState<FinanceTransaction[]>([])
+  const [goals, setGoals] = useState<Goal[]>([])
+
+  const [cloudLoading, setCloudLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   const [query, setQuery] = useState('')
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null)
@@ -74,15 +85,88 @@ export default function FinanceApp() {
     type: 'income' as TransactionType,
     category: 'Penjualan',
     source: 'DT NFC ID',
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDate(),
   })
 
   const [goalForm, setGoalForm] = useState(emptyGoalForm)
 
+  // LOAD DATA DARI SUPABASE
+  useEffect(() => {
+    let active = true
+
+    async function loadCloudData() {
+      setCloudLoading(true)
+      setLoadError('')
+
+      try {
+        const [transactionResult, goalResult] = await Promise.all([
+          supabase
+            .from('transactions')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('date', { ascending: false }),
+
+          supabase
+            .from('goals')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false }),
+        ])
+
+        if (transactionResult.error) throw transactionResult.error
+        if (goalResult.error) throw goalResult.error
+
+        if (!active) return
+
+        setTransactions(
+          (transactionResult.data ?? []).map(item => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            source: item.source,
+            type: item.type,
+            amount: Number(item.amount),
+            date: item.date,
+            space: item.space,
+          }))
+        )
+
+        setGoals(
+          (goalResult.data ?? []).map(item => ({
+            id: item.id,
+            name: item.name,
+            target: Number(item.target),
+            saved: Number(item.saved),
+            deadline: item.deadline ?? '',
+          }))
+        )
+      } catch (error) {
+        console.error('Gagal memuat data:', error)
+
+        if (active) {
+          setLoadError(
+            'Data gagal dimuat. Periksa koneksi internet atau konfigurasi Supabase.'
+          )
+        }
+      } finally {
+        if (active) setCloudLoading(false)
+      }
+    }
+
+    loadCloudData()
+
+    return () => {
+      active = false
+    }
+  }, [user.id])
+
+  // DATA YANG DITAMPILKAN BERDASARKAN WORKSPACE
   const visible = useMemo(
     () => transactions.filter(t => t.space === space),
     [transactions, space]
   )
+
+  const visibleGoals = goals
 
   const income = visible
     .filter(t => t.type === 'income')
@@ -102,8 +186,14 @@ export default function FinanceApp() {
 
   const chartData = initialChart.map((d, i) => {
     const day = new Date()
+    day.setHours(0, 0, 0, 0)
     day.setDate(day.getDate() - (6 - i))
-    const dateKey = day.toISOString().slice(0, 10)
+
+    const dateKey = [
+      day.getFullYear(),
+      String(day.getMonth() + 1).padStart(2, '0'),
+      String(day.getDate()).padStart(2, '0'),
+    ].join('-')
 
     return {
       ...d,
@@ -116,7 +206,8 @@ export default function FinanceApp() {
     }
   })
 
-  function addTransaction() {
+  // TAMBAH TRANSAKSI
+  async function addTransaction() {
     const amount = parseAmount(form.amount)
 
     if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) {
@@ -124,34 +215,64 @@ export default function FinanceApp() {
       return
     }
 
-    const item: FinanceTransaction = {
-      id: crypto.randomUUID(),
-      title: form.title.trim(),
-      amount,
-      type: form.type,
-      category: form.category,
-      source: form.source,
-      date: form.date,
-      space,
+    if (!form.date) {
+      window.alert('Pilih tanggal transaksi.')
+      return
     }
 
-    const next = [item, ...transactions]
-    setTransactions(next)
-    saveTransactions(next)
+    setSaving(true)
 
-    setForm({
-      title: '',
-      amount: '',
-      type: 'income',
-      category: 'Penjualan',
-      source: space === 'business' ? 'DT NFC ID' : 'Pribadi',
-      date: new Date().toISOString().slice(0, 10),
-    })
+    try {
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert({
+          user_id: user.id,
+          title: form.title.trim(),
+          amount,
+          type: form.type,
+          category: form.category,
+          source: form.source,
+          date: form.date,
+          space,
+        })
+        .select()
+        .single()
 
-    setShowForm(false)
+      if (error) throw error
+
+      const item: FinanceTransaction = {
+        id: data.id,
+        title: data.title,
+        amount: Number(data.amount),
+        type: data.type,
+        category: data.category,
+        source: data.source,
+        date: data.date,
+        space: data.space,
+      }
+
+      setTransactions(previous => [item, ...previous])
+
+      setForm({
+        title: '',
+        amount: '',
+        type: 'income',
+        category: 'Penjualan',
+        source: space === 'business' ? 'DT NFC ID' : 'Pribadi',
+        date: getLocalDate(),
+      })
+
+      setShowForm(false)
+    } catch (error) {
+      console.error('Gagal menyimpan transaksi:', error)
+      window.alert('Transaksi gagal disimpan. Silakan coba lagi.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  function addOrUpdateGoal() {
+  // TAMBAH DAN EDIT TARGET
+  async function addOrUpdateGoal() {
     const target = parseAmount(goalForm.target)
     const saved = parseAmount(goalForm.saved)
 
@@ -170,36 +291,71 @@ export default function FinanceApp() {
       return
     }
 
-    if (editingGoalId) {
-      const next = goals.map(goal =>
-        goal.id === editingGoalId
-          ? {
-              ...goal,
-              name: goalForm.name.trim(),
-              target,
-              saved,
-              deadline: goalForm.deadline,
-            }
-          : goal
-      )
+    setSaving(true)
 
-      setGoals(next)
-      saveGoals(next)
-    } else {
-      const newGoal: Goal = {
-        id: crypto.randomUUID(),
-        name: goalForm.name.trim(),
-        target,
-        saved,
-        deadline: goalForm.deadline,
+    try {
+      if (editingGoalId) {
+        const { data, error } = await supabase
+          .from('goals')
+          .update({
+            name: goalForm.name.trim(),
+            target,
+            saved,
+            deadline: goalForm.deadline || null,
+          })
+          .eq('id', editingGoalId)
+          .eq('user_id', user.id)
+          .select()
+          .single()
+
+        if (error) throw error
+
+        setGoals(previous =>
+          previous.map(goal =>
+            goal.id === editingGoalId
+              ? {
+                  id: data.id,
+                  name: data.name,
+                  target: Number(data.target),
+                  saved: Number(data.saved),
+                  deadline: data.deadline ?? '',
+                }
+              : goal
+          )
+        )
+      } else {
+        const { data, error } = await supabase
+          .from('goals')
+          .insert({
+            user_id: user.id,
+            name: goalForm.name.trim(),
+            target,
+            saved,
+            deadline: goalForm.deadline || null,
+          })
+          .select()
+          .single()
+
+        if (error) throw error
+
+        const newGoal: Goal = {
+          id: data.id,
+          name: data.name,
+          target: Number(data.target),
+          saved: Number(data.saved),
+          deadline: data.deadline ?? '',
+        }
+
+        setGoals(previous => [newGoal, ...previous])
       }
 
-      const next = [...goals, newGoal]
-      setGoals(next)
-      saveGoals(next)
+      closeGoalForm()
+    } catch (error) {
+      console.error('Gagal menyimpan target:', error)
+      window.alert('Target gagal disimpan. Silakan coba lagi.')
+    } finally {
+      setSaving(false)
     }
-
-    closeGoalForm()
   }
 
   function openAddGoal() {
@@ -220,12 +376,14 @@ export default function FinanceApp() {
   }
 
   function closeGoalForm() {
+    if (saving) return
     setShowGoalForm(false)
     setEditingGoalId(null)
     setGoalForm(emptyGoalForm)
   }
 
-  function updateGoalSaved(goal: Goal) {
+  // UPDATE TABUNGAN TARGET
+  async function updateGoalSaved(goal: Goal) {
     const value = window.prompt(
       `Masukkan total tabungan untuk "${goal.name}" (Rp):`,
       String(goal.saved)
@@ -240,14 +398,35 @@ export default function FinanceApp() {
       return
     }
 
-    const next = goals.map(item =>
-      item.id === goal.id ? { ...item, saved: amount } : item
-    )
+    setSaving(true)
 
-    setGoals(next)
-    saveGoals(next)
+    try {
+      const { data, error } = await supabase
+        .from('goals')
+        .update({ saved: amount })
+        .eq('id', goal.id)
+        .eq('user_id', user.id)
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setGoals(previous =>
+        previous.map(item =>
+          item.id === goal.id
+            ? { ...item, saved: Number(data.saved) }
+            : item
+        )
+      )
+    } catch (error) {
+      console.error('Gagal memperbarui tabungan:', error)
+      window.alert('Tabungan gagal diperbarui. Silakan coba lagi.')
+    } finally {
+      setSaving(false)
+    }
   }
 
+  // PERMINTAAN HAPUS
   function requestDeleteTransaction(transaction: FinanceTransaction) {
     setDeleteRequest({
       type: 'transaction',
@@ -266,33 +445,56 @@ export default function FinanceApp() {
     })
   }
 
-  function confirmDelete() {
-    if (!deleteRequest) return
+  // HAPUS LANGSUNG DARI SUPABASE
+  async function confirmDelete() {
+    if (!deleteRequest || saving) return
 
-    if (deleteRequest.type === 'transaction') {
-      const next = transactions.filter(
-        item => item.id !== deleteRequest.id
-      )
+    setSaving(true)
 
-      setTransactions(next)
-      saveTransactions(next)
+    try {
+      if (deleteRequest.type === 'transaction') {
+        const { error } = await supabase
+          .from('transactions')
+          .delete()
+          .eq('id', deleteRequest.id)
+          .eq('user_id', user.id)
+
+        if (error) throw error
+
+        setTransactions(previous =>
+          previous.filter(item => item.id !== deleteRequest.id)
+        )
+      }
+
+      if (deleteRequest.type === 'goal') {
+        const { error } = await supabase
+          .from('goals')
+          .delete()
+          .eq('id', deleteRequest.id)
+          .eq('user_id', user.id)
+
+        if (error) throw error
+
+        setGoals(previous =>
+          previous.filter(item => item.id !== deleteRequest.id)
+        )
+      }
+
+      setDeleteRequest(null)
+    } catch (error) {
+      console.error('Gagal menghapus data:', error)
+      window.alert('Data gagal dihapus. Silakan coba lagi.')
+    } finally {
+      setSaving(false)
     }
-
-    if (deleteRequest.type === 'goal') {
-      const next = goals.filter(
-        item => item.id !== deleteRequest.id
-      )
-
-      setGoals(next)
-      saveGoals(next)
-    }
-
-    setDeleteRequest(null)
   }
 
+  // EKSPOR BACKUP
   function exportData() {
     const data = {
+      application: 'DT MONEY GOALS',
       exportedAt: new Date().toISOString(),
+      account: user.email,
       transactions,
       goals,
     }
@@ -304,10 +506,40 @@ export default function FinanceApp() {
 
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
+
     a.href = url
-    a.download = 'dt-money-goals-backup.json'
+    a.download = `dt-money-goals-backup-${getLocalDate()}.json`
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(url)
+    a.remove()
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  // LOGOUT AKUN
+  async function handleLogout() {
+    if (loggingOut) return
+
+    const confirmed = window.confirm(
+      'Apakah kamu yakin ingin keluar dari akun DT Money Goals?'
+    )
+
+    if (!confirmed) return
+
+    setLoggingOut(true)
+
+    try {
+      const { error } = await supabase.auth.signOut()
+
+      if (error) throw error
+
+      // App.tsx akan mendeteksi session yang sudah berakhir
+      // dan mengarahkan pengguna kembali ke halaman login.
+    } catch (error) {
+      console.error('Gagal logout:', error)
+      window.alert('Gagal keluar dari akun. Silakan coba lagi.')
+      setLoggingOut(false)
+    }
   }
 
   const nav: { label: Page; icon: typeof LayoutDashboard }[] = [
@@ -317,6 +549,19 @@ export default function FinanceApp() {
     { label: 'Laporan', icon: ChartNoAxesCombined },
     { label: 'Pengaturan', icon: Settings },
   ]
+
+  // TAMPILAN LOADING
+  if (cloudLoading) {
+    return (
+      <div className="app-shell">
+        <div className="empty-state" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+          <div className="brand-mark">D</div>
+          <strong>DT MONEY GOALS</strong>
+          <p>Memuat data keuangan dari cloud...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -371,8 +616,13 @@ export default function FinanceApp() {
           </div>
 
           <div className="profile-row">
-            <div className="avatar">D</div>
-            <div><strong>Pengguna</strong><small>Mode prototipe lokal</small></div>
+            <div className="avatar">
+              {(user.email?.[0] || 'D').toUpperCase()}
+            </div>
+            <div>
+              <strong>{user.email?.split('@')[0] || 'Pengguna'}</strong>
+              <small>Akun terhubung</small>
+            </div>
             <SlidersHorizontal size={16} className="muted"/>
           </div>
         </div>
@@ -406,6 +656,16 @@ export default function FinanceApp() {
             </button>
           </div>
         </header>
+
+        {loadError && (
+          <div className="panel" style={{ margin: '16px', padding: '16px' }}>
+            <strong>Gagal memuat data cloud</strong>
+            <p>{loadError}</p>
+            <button className="soft-btn" onClick={() => window.location.reload()}>
+              Muat ulang aplikasi
+            </button>
+          </div>
+        )}
 
         {page === 'Overview' && (
           <motion.div className="content" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -459,23 +719,23 @@ export default function FinanceApp() {
                   <div className="goal-icon"><Laptop size={19}/></div>
                 </div>
 
-                {goals.length > 0 ? (
+                {visibleGoals.length > 0 ? (
                   <>
-                    <div className="goal-name">{goals[0].name}</div>
+                    <div className="goal-name">{visibleGoals[0].name}</div>
                     <div className="goal-amount">
-                      {money(goals[0].saved)} <span>/ {money(goals[0].target)}</span>
+                      {money(visibleGoals[0].saved)} <span>/ {money(visibleGoals[0].target)}</span>
                     </div>
                     <div className="progress-track">
                       <div className="progress-fill" style={{
-                        width: `${Math.min(100, Math.round(goals[0].saved / Math.max(goals[0].target, 1) * 100))}%`
+                        width: `${Math.min(100, Math.round(visibleGoals[0].saved / Math.max(visibleGoals[0].target, 1) * 100))}%`
                       }}/>
                     </div>
                     <div className="progress-meta">
-                      <strong>{Math.min(100, Math.round(goals[0].saved / Math.max(goals[0].target, 1) * 100))}% tercapai</strong>
-                      <span>Sisa {money(Math.max(0, goals[0].target - goals[0].saved))}</span>
+                      <strong>{Math.min(100, Math.round(visibleGoals[0].saved / Math.max(visibleGoals[0].target, 1) * 100))}% tercapai</strong>
+                      <span>Sisa {money(Math.max(0, visibleGoals[0].target - visibleGoals[0].saved))}</span>
                     </div>
-                    <button className="soft-btn full-btn" onClick={() => updateGoalSaved(goals[0])}>
-                      Perbarui tabungan
+                    <button className="soft-btn full-btn" onClick={() => updateGoalSaved(visibleGoals[0])} disabled={saving}>
+                      {saving ? 'Menyimpan...' : 'Perbarui tabungan'}
                     </button>
                   </>
                 ) : (
@@ -596,8 +856,8 @@ export default function FinanceApp() {
                         </p>
                       )}
 
-                      <button className="primary-btn goal-update-btn" onClick={() => updateGoalSaved(goal)}>
-                        Perbarui tabungan
+                      <button className="primary-btn goal-update-btn" onClick={() => updateGoalSaved(goal)} disabled={saving}>
+                        {saving ? 'Menyimpan...' : 'Perbarui tabungan'}
                       </button>
                     </div>
                   )
@@ -631,26 +891,66 @@ export default function FinanceApp() {
             <div className="page-intro">
               <div><h2>Pengaturan</h2><p>Preferensi dan pengelolaan data aplikasi.</p></div>
             </div>
+
             <div className="panel settings-panel">
               <div className="setting-row">
                 <div className="setting-icon"><Building2 size={18}/></div>
-                <div><strong>Workspace aktif</strong><p>{space === 'personal' ? 'Personal Finance' : 'Business Finance'}</p></div>
+                <div>
+                  <strong>Workspace aktif</strong>
+                  <p>{space === 'personal' ? 'Personal Finance' : 'Business Finance'}</p>
+                </div>
                 <button className="soft-btn" onClick={() => setSpace(space === 'personal' ? 'business' : 'personal')}>Ganti</button>
               </div>
+
               <div className="setting-row">
                 <div className="setting-icon"><Download size={18}/></div>
-                <div><strong>Backup data</strong><p>Unduh transaksi dan seluruh target sebagai file JSON.</p></div>
+                <div>
+                  <strong>Backup data</strong>
+                  <p>Unduh transaksi dan seluruh target sebagai file JSON.</p>
+                </div>
                 <button className="soft-btn" onClick={exportData}>Ekspor</button>
               </div>
+
               <div className="setting-row">
                 <div className="setting-icon"><CreditCard size={18}/></div>
-                <div><strong>Status penyimpanan</strong><p>Data tersimpan di browser perangkat ini.</p></div>
-                <span className="status-tag">Lokal</span>
+                <div>
+                  <strong>Status penyimpanan</strong>
+                  <p>Data tersimpan dan disinkronkan melalui Supabase Cloud.</p>
+                </div>
+                <span className="status-tag">Cloud aktif</span>
               </div>
+
               <div className="setting-row">
                 <div className="setting-icon"><Sparkles size={18}/></div>
-                <div><strong>Integrasi Supabase</strong><p>Akan diaktifkan pada tahap berikutnya.</p></div>
-                <span className="status-tag pending">Segera</span>
+                <div>
+                  <strong>Integrasi Supabase</strong>
+                  <p>Database terhubung dengan akun yang sedang login.</p>
+                </div>
+                <span className="status-tag">Terhubung</span>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-icon"><SlidersHorizontal size={18}/></div>
+                <div>
+                  <strong>Akun aktif</strong>
+                  <p>{user.email || 'Email tidak tersedia'}</p>
+                </div>
+                <span className="status-tag">Aktif</span>
+              </div>
+
+              <div className="setting-row">
+                <div className="setting-icon"><LogOut size={18}/></div>
+                <div>
+                  <strong>Keluar dari akun</strong>
+                  <p>Keluar dari sesi akun DT Money Goals di perangkat ini.</p>
+                </div>
+                <button
+                  className="soft-btn"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                >
+                  {loggingOut ? 'Keluar...' : 'Logout'}
+                </button>
               </div>
             </div>
           </div>
@@ -658,11 +958,13 @@ export default function FinanceApp() {
       </main>
 
       {showForm && (
-        <div className="modal-backdrop" onClick={() => setShowForm(false)}>
+        <div className="modal-backdrop" onClick={() => !saving && setShowForm(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-head">
               <div><span className="eyebrow">CATAT KEUANGAN</span><h2>Tambah transaksi</h2></div>
-              <button className="icon-btn" onClick={() => setShowForm(false)} aria-label="Tutup"><X size={19}/></button>
+              <button className="icon-btn" onClick={() => !saving && setShowForm(false)} aria-label="Tutup">
+                <X size={19}/>
+              </button>
             </div>
 
             <div className="type-switch">
@@ -706,8 +1008,10 @@ export default function FinanceApp() {
               <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/>
             </label>
 
-            <button className="primary-btn submit-btn" onClick={addTransaction}>Simpan transaksi</button>
-            <p className="modal-note">Data disimpan di browser ini. Ekspor backup secara berkala.</p>
+            <button className="primary-btn submit-btn" onClick={addTransaction} disabled={saving}>
+              {saving ? 'Menyimpan...' : 'Simpan transaksi'}
+            </button>
+            <p className="modal-note">Data tersimpan di Supabase Cloud dan terhubung dengan akunmu.</p>
           </div>
         </div>
       )}
@@ -720,7 +1024,9 @@ export default function FinanceApp() {
                 <span className="eyebrow">PERENCANAAN KEUANGAN</span>
                 <h2>{editingGoalId ? 'Edit target' : 'Tambah target baru'}</h2>
               </div>
-              <button className="icon-btn" onClick={closeGoalForm} aria-label="Tutup"><X size={19}/></button>
+              <button className="icon-btn" onClick={closeGoalForm} aria-label="Tutup">
+                <X size={19}/>
+              </button>
             </div>
 
             <label>Nama target
@@ -759,8 +1065,8 @@ export default function FinanceApp() {
               />
             </label>
 
-            <button className="primary-btn submit-btn" onClick={addOrUpdateGoal}>
-              {editingGoalId ? 'Simpan perubahan' : 'Simpan target'}
+            <button className="primary-btn submit-btn" onClick={addOrUpdateGoal} disabled={saving}>
+              {saving ? 'Menyimpan...' : editingGoalId ? 'Simpan perubahan' : 'Simpan target'}
             </button>
             <p className="modal-note">Tabungan awal dapat diisi nol jika belum ada dana terkumpul.</p>
           </div>
@@ -768,7 +1074,7 @@ export default function FinanceApp() {
       )}
 
       {deleteRequest && (
-        <div className="modal-backdrop confirm-backdrop" onClick={() => setDeleteRequest(null)}>
+        <div className="modal-backdrop confirm-backdrop" onClick={() => !saving && setDeleteRequest(null)}>
           <div className="modal confirm-modal" onClick={e => e.stopPropagation()}>
             <div className="confirm-icon">
               <AlertTriangle size={25}/>
@@ -779,8 +1085,8 @@ export default function FinanceApp() {
               <h2>Yakin ingin menghapus?</h2>
               <p>
                 {deleteRequest.type === 'transaction'
-                  ? 'Transaksi ini akan dihapus secara permanen dari catatan keuangan.'
-                  : 'Target ini akan dihapus dari daftar target keuangan.'}
+                  ? 'Transaksi ini akan dihapus secara permanen dari database.'
+                  : 'Target ini akan dihapus secara permanen dari database.'}
               </p>
 
               <div className="delete-preview">
@@ -789,11 +1095,19 @@ export default function FinanceApp() {
               </div>
 
               <div className="confirm-actions">
-                <button className="soft-btn cancel-delete-btn" onClick={() => setDeleteRequest(null)}>
+                <button
+                  className="soft-btn cancel-delete-btn"
+                  onClick={() => setDeleteRequest(null)}
+                  disabled={saving}
+                >
                   Batal
                 </button>
-                <button className="delete-confirm-btn" onClick={confirmDelete}>
-                  <Trash2 size={15}/> Ya, hapus
+                <button
+                  className="delete-confirm-btn"
+                  onClick={confirmDelete}
+                  disabled={saving}
+                >
+                  <Trash2 size={15}/> {saving ? 'Menghapus...' : 'Ya, hapus'}
                 </button>
               </div>
             </div>
