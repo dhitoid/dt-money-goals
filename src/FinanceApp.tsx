@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { motion } from 'framer-motion'
@@ -161,14 +168,23 @@ export default function FinanceApp({ user }: { user: User }) {
   const [saving, setSaving] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [connectionStatus, setConnectionStatus] = useState<
-    'checking' | 'online' | 'offline' | 'server'
-  >('checking')
+  type ConnectionStatus =
+    | 'checking'
+    | 'online'
+    | 'offline'
+    | 'server'
+
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>('checking')
   const [connectionCheckedAt, setConnectionCheckedAt] =
     useState<Date | null>(null)
   const [showConnectionDetails, setShowConnectionDetails] =
     useState(false)
   const [manualChecking, setManualChecking] = useState(false)
+
+  const connectionControllerRef =
+    useRef<AbortController | null>(null)
+  const connectionCheckingRef = useRef(false)
 
   const [query, setQuery] = useState('')
   const [reportMonth, setReportMonth] =
@@ -180,173 +196,121 @@ export default function FinanceApp({ user }: { user: User }) {
   // =========================================
   // SMART CONNECTION MONITOR
   // =========================================
-  useEffect(() => {
-    let active = true
-    let checking = false
-    let timeoutId: number | undefined
 
-    async function checkConnection() {
-      if (checking) return
-      checking = true
+  const checkConnection = useCallback(async () => {
+    // Hindari pemeriksaan ganda dari interval, event, dan tombol manual.
+    if (connectionCheckingRef.current) return
 
-      if (!navigator.onLine) {
-        if (active) {
-          setConnectionStatus('offline')
-          setConnectionCheckedAt(new Date())
-          setManualChecking(false)
-        }
-
-        checking = false
-        return
-      }
-
-      const controller = new AbortController()
-
-      timeoutId = window.setTimeout(() => {
-        controller.abort()
-      }, 10000)
-
-      try {
-        const { error } = await supabase
-          .from('transactions')
-          .select('id')
-          .limit(1)
-          .abortSignal(controller.signal)
-
-        if (!active) return
-
-        if (error) {
-          // Server memberikan respons HTTP:
-          // internet tersedia, tetapi layanan bermasalah.
-        const status = (error as { status?: number }).status
-        
-        setConnectionStatus(
-          typeof status === 'number' ? 'server' : 'offline'
-        )
-        } else {
-          setConnectionStatus('online')
-        }
-      } catch (error) {
-        if (!active) return
-
-        console.warn('Pemeriksaan koneksi gagal:', error)
-
-        setConnectionStatus(
-          navigator.onLine ? 'offline' : 'offline'
-        )
-      } finally {
-        if (timeoutId !== undefined) {
-          window.clearTimeout(timeoutId)
-        }
-
-        if (active) {
-          setConnectionCheckedAt(new Date())
-          setManualChecking(false)
-        }
-
-        checking = false
-      }
-    }
-
-    function handleOnline() {
-      checkConnection()
-    }
-
-    function handleOffline() {
-      setConnectionStatus('offline')
-      setConnectionCheckedAt(new Date())
-      setManualChecking(false)
-    }
-
-    function handleVisibility() {
-      if (document.visibilityState === 'visible') {
-        checkConnection()
-      }
-    }
-
-    checkConnection()
-
-    const interval = window.setInterval(
-      checkConnection,
-      15000
-    )
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-
-    document.addEventListener(
-      'visibilitychange',
-      handleVisibility
-    )
-
-    window.addEventListener('focus', handleVisibility)
-
-    return () => {
-      active = false
-
-      window.clearInterval(interval)
-
-      if (timeoutId !== undefined) {
-        window.clearTimeout(timeoutId)
-      }
-
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-
-      document.removeEventListener(
-        'visibilitychange',
-        handleVisibility
-      )
-
-      window.removeEventListener('focus', handleVisibility)
-    }
-  }, [])
-
-  async function refreshConnection() {
-    if (manualChecking) return
-
-    setManualChecking(true)
+    connectionCheckingRef.current = true
     setConnectionStatus('checking')
 
+    // navigator.onLine hanya mendeteksi status jaringan perangkat.
+    // Tes Supabase di bawah memastikan layanan database benar-benar bisa diakses.
     if (!navigator.onLine) {
       setConnectionStatus('offline')
       setConnectionCheckedAt(new Date())
       setManualChecking(false)
+      connectionCheckingRef.current = false
       return
     }
 
+    const controller = new AbortController()
+    connectionControllerRef.current = controller
+
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+    }, 10000)
+
     try {
-      const controller = new AbortController()
-
-      const timeout = window.setTimeout(
-        () => controller.abort(),
-        10000
-      )
-
       const { error } = await supabase
         .from('transactions')
         .select('id')
         .limit(1)
         .abortSignal(controller.signal)
 
-      window.clearTimeout(timeout)
-
       if (error) {
+        // Respons HTTP dari Supabase diterima, tetapi query gagal.
+        const status = (error as { status?: number }).status
+
         setConnectionStatus(
-          typeof error.code === 'string' ||
-          typeof error.status === 'number'
-            ? 'server'
-            : 'offline'
+          typeof status === 'number' ? 'server' : 'offline'
         )
       } else {
         setConnectionStatus('online')
       }
-    } catch {
+    } catch (error) {
+      console.warn('Pemeriksaan koneksi gagal:', error)
       setConnectionStatus('offline')
     } finally {
+      window.clearTimeout(timeout)
+
+      if (connectionControllerRef.current === controller) {
+        connectionControllerRef.current = null
+      }
+
+      setConnectionCheckedAt(new Date())
+      setManualChecking(false)
+      connectionCheckingRef.current = false
+    }
+  }, [])
+
+  // Pemeriksaan otomatis dan pemantauan perubahan jaringan.
+  useEffect(() => {
+    let active = true
+
+    const runCheck = () => {
+      if (!active) return
+      void checkConnection()
+    }
+
+    const handleOnline = () => {
+      runCheck()
+    }
+
+    const handleOffline = () => {
+      connectionControllerRef.current?.abort()
+      setConnectionStatus('offline')
       setConnectionCheckedAt(new Date())
       setManualChecking(false)
     }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runCheck()
+      }
+    }
+
+    // Pemeriksaan pertama saat komponen aktif.
+    runCheck()
+
+    // Periksa ulang setiap 30 detik.
+    const interval = window.setInterval(runCheck, 30000)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('focus', handleVisibility)
+
+    return () => {
+      active = false
+      window.clearInterval(interval)
+
+      connectionControllerRef.current?.abort()
+      connectionControllerRef.current = null
+
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('focus', handleVisibility)
+    }
+  }, [checkConnection])
+
+  // Pemeriksaan manual dari panel detail koneksi.
+  async function refreshConnection() {
+    if (connectionCheckingRef.current) return
+
+    setManualChecking(true)
+    await checkConnection()
   }
 
   // =========================================
@@ -1408,72 +1372,77 @@ export default function FinanceApp({ user }: { user: User }) {
 
           <div className="top-actions">
 
-  <button
-    type="button"
-    onClick={() =>
-      setShowConnectionDetails(value => !value)
-    }
-    aria-expanded={showConnectionDetails}
-    aria-label="Detail koneksi internet"
-    style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 7,
-      padding: '8px 11px',
-      borderRadius: 30,
-      fontSize: 11,
-      fontWeight: 700,
-      whiteSpace: 'nowrap',
-      cursor: 'pointer',
-      background:
-        connectionStatus === 'online'
-          ? 'rgba(32,183,122,0.10)'
-          : connectionStatus === 'offline'
-            ? 'rgba(225,80,90,0.10)'
-            : connectionStatus === 'server'
-              ? 'rgba(235,170,50,0.12)'
-              : 'rgba(150,150,150,0.10)',
-      color:
-        connectionStatus === 'online'
-          ? '#159765'
-          : connectionStatus === 'offline'
-            ? '#dc4c57'
-            : connectionStatus === 'server'
-              ? '#c28a20'
-              : '#9299a8',
-      border:
-        `1px solid ${
-          connectionStatus === 'online'
-            ? 'rgba(32,183,122,0.20)'
-            : connectionStatus === 'offline'
-              ? 'rgba(225,80,90,0.20)'
-              : connectionStatus === 'server'
-                ? 'rgba(235,170,50,0.25)'
-                : 'rgba(150,150,150,0.15)'
-        }`,
-    }}
-  >
-    {connectionStatus === 'online' ? (
-      <Wifi size={14} />
-    ) : connectionStatus === 'offline' ? (
-      <WifiOff size={14} />
-    ) : (
-      <LoaderCircle
-        size={14}
-        style={{
-          animation: 'dtSpin 1s linear infinite',
-        }}
-      />
-    )}
+            <button
+              type="button"
+              className="connection-indicator"
+              onClick={() =>
+                setShowConnectionDetails(value => !value)
+              }
+              aria-expanded={showConnectionDetails}
+              aria-label="Lihat detail koneksi"
+              title="Status koneksi internet dan Supabase"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 7,
+                padding: '8px 11px',
+                minHeight: 34,
+                borderRadius: 30,
+                fontSize: 11,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                background:
+                  connectionStatus === 'online'
+                    ? 'rgba(32,183,122,0.10)'
+                    : connectionStatus === 'offline'
+                      ? 'rgba(225,80,90,0.10)'
+                      : connectionStatus === 'server'
+                        ? 'rgba(235,170,50,0.12)'
+                        : 'rgba(150,150,150,0.10)',
+                color:
+                  connectionStatus === 'online'
+                    ? '#159765'
+                    : connectionStatus === 'offline'
+                      ? '#dc4c57'
+                      : connectionStatus === 'server'
+                        ? '#c28a20'
+                        : '#9299a8',
+                border:
+                  `1px solid ${
+                    connectionStatus === 'online'
+                      ? 'rgba(32,183,122,0.20)'
+                      : connectionStatus === 'offline'
+                        ? 'rgba(225,80,90,0.20)'
+                        : connectionStatus === 'server'
+                          ? 'rgba(235,170,50,0.25)'
+                          : 'rgba(150,150,150,0.15)'
+                  }`,
+              }}
+            >
+              {connectionStatus === 'online' ? (
+                <Wifi size={14} />
+              ) : connectionStatus === 'offline' ? (
+                <WifiOff size={14} />
+              ) : (
+                <LoaderCircle
+                  size={14}
+                  style={{
+                    animation: 'dtSpin 1s linear infinite',
+                  }}
+                />
+              )}
 
-    {connectionStatus === 'online'
-      ? 'Online'
-      : connectionStatus === 'offline'
-        ? 'Offline'
-        : connectionStatus === 'server'
-          ? 'Gangguan'
-          : 'Memeriksa'}
-  </button>
+              {connectionStatus === 'online'
+                ? 'Online'
+                : connectionStatus === 'offline'
+                  ? 'Offline'
+                  : connectionStatus === 'server'
+                    ? 'Gangguan'
+                    : 'Memeriksa'}
+            </button>
             <div className="date-chip">
               <CalendarDays size={15} />
               <span>
@@ -1515,130 +1484,148 @@ export default function FinanceApp({ user }: { user: User }) {
         </header>
 
 
-  {/* SMART CONNECTION DETAILS */}
-  {showConnectionDetails && (
-    <div
-      className="panel"
-      style={{
-        margin: '12px 16px',
-        padding: 16,
-        maxWidth: 380,
-        marginLeft: 'auto',
-        borderRadius: 16,
-        boxShadow: '0 12px 35px rgba(15,23,42,0.08)',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 13,
-            display: 'grid',
-            placeItems: 'center',
-            background:
-              connectionStatus === 'online'
-                ? 'rgba(32,183,122,0.12)'
-                : connectionStatus === 'offline'
-                  ? 'rgba(225,80,90,0.12)'
-                  : connectionStatus === 'server'
-                    ? 'rgba(235,170,50,0.14)'
-                    : 'rgba(150,150,150,0.12)',
-            color:
-              connectionStatus === 'online'
-                ? '#159765'
-                : connectionStatus === 'offline'
-                  ? '#dc4c57'
-                  : connectionStatus === 'server'
-                    ? '#c28a20'
-                    : '#9299a8',
-          }}
-        >
-          {connectionStatus === 'online' ? (
-            <Wifi size={21} />
-          ) : connectionStatus === 'offline' ? (
-            <WifiOff size={21} />
-          ) : (
-            <LoaderCircle size={21} />
-          )}
-        </div>
-
-        <div style={{ flex: 1 }}>
-          <strong>
-            {connectionStatus === 'online'
-              ? 'Koneksi stabil'
-              : connectionStatus === 'offline'
-                ? 'Tidak ada koneksi'
-                : connectionStatus === 'server'
-                  ? 'Gangguan layanan'
-                  : 'Memeriksa koneksi'}
-          </strong>
-
-          <p
+        {/* SMART CONNECTION DETAILS */}
+        {showConnectionDetails && (
+          <div
+            className="panel"
             style={{
-              margin: '4px 0 0',
-              fontSize: 12,
-              opacity: 0.7,
+              margin: '12px 16px',
+              padding: 16,
+              width: 'calc(100% - 32px)',
+              maxWidth: 380,
+              marginLeft: 'auto',
+              borderRadius: 16,
+              boxShadow: '0 12px 35px rgba(15,23,42,0.08)',
+              boxSizing: 'border-box',
             }}
           >
-            {connectionStatus === 'online'
-              ? 'Internet dan Supabase dapat diakses.'
-              : connectionStatus === 'offline'
-                ? 'Periksa Wi-Fi atau data seluler.'
-                : connectionStatus === 'server'
-                  ? 'Internet tersedia, tetapi Supabase memberikan respons error.'
-                  : 'Sedang menguji koneksi internet.'}
-          </p>
-        </div>
-      </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  flexShrink: 0,
+                  borderRadius: 14,
+                  display: 'grid',
+                  placeItems: 'center',
+                  background:
+                    connectionStatus === 'online'
+                      ? 'rgba(32,183,122,0.12)'
+                      : connectionStatus === 'offline'
+                        ? 'rgba(225,80,90,0.12)'
+                        : connectionStatus === 'server'
+                          ? 'rgba(235,170,50,0.14)'
+                          : 'rgba(150,150,150,0.12)',
+                  color:
+                    connectionStatus === 'online'
+                      ? '#159765'
+                      : connectionStatus === 'offline'
+                        ? '#dc4c57'
+                        : connectionStatus === 'server'
+                          ? '#c28a20'
+                          : '#9299a8',
+                }}
+              >
+                {connectionStatus === 'online' ? (
+                  <Wifi size={21} />
+                ) : connectionStatus === 'offline' ? (
+                  <WifiOff size={21} />
+                ) : (
+                  <LoaderCircle
+                    size={21}
+                    style={{
+                      animation: 'dtSpin 1s linear infinite',
+                    }}
+                  />
+                )}
+              </div>
 
-      <div
-        style={{
-          marginTop: 16,
-          paddingTop: 12,
-          borderTop: '1px solid rgba(130,130,130,0.15)',
-          fontSize: 11,
-          opacity: 0.7,
-        }}
-      >
-        Pemeriksaan terakhir:
-        <strong style={{ display: 'block', marginTop: 4 }}>
-          {connectionCheckedAt
-            ? connectionCheckedAt.toLocaleTimeString('id-ID', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })
-            : 'Belum tersedia'}
-        </strong>
-      </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>
+                  {connectionStatus === 'online'
+                    ? 'Koneksi tersedia'
+                    : connectionStatus === 'offline'
+                      ? 'Tidak dapat terhubung'
+                      : connectionStatus === 'server'
+                        ? 'Supabase merespons error'
+                        : 'Memeriksa koneksi'}
+                </strong>
 
-      <button
-        className="soft-btn full-btn"
-        style={{ marginTop: 13 }}
-        onClick={refreshConnection}
-        disabled={manualChecking}
-      >
-        <LoaderCircle
-          size={15}
-          style={{
-            animation: manualChecking
-              ? 'dtSpin 1s linear infinite'
-              : 'none',
-          }}
-        />
-        {manualChecking
-          ? 'Memeriksa...'
-          : 'Periksa sekarang'}
-      </button>
-    </div>
-  )}
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    opacity: 0.7,
+                  }}
+                >
+                  {connectionStatus === 'online'
+                    ? 'Internet dan database Supabase dapat diakses.'
+                    : connectionStatus === 'offline'
+                      ? 'Periksa Wi-Fi, data seluler, atau jaringan perangkat.'
+                      : connectionStatus === 'server'
+                        ? 'Server merespons, tetapi permintaan database mengalami error.'
+                        : 'Sedang menguji koneksi perangkat dan Supabase.'}
+                </p>
+              </div>
+            </div>
+
+            <div
+              style={{
+                marginTop: 16,
+                paddingTop: 12,
+                borderTop: '1px solid rgba(130,130,130,0.15)',
+                fontSize: 11,
+                opacity: 0.7,
+              }}
+            >
+              Pemeriksaan terakhir
+
+              <strong
+                style={{
+                  display: 'block',
+                  marginTop: 5,
+                  fontSize: 12,
+                }}
+              >
+                {connectionCheckedAt
+                  ? connectionCheckedAt.toLocaleTimeString('id-ID', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })
+                  : 'Belum tersedia'}
+              </strong>
+            </div>
+
+            <button
+              type="button"
+              className="soft-btn full-btn"
+              style={{ marginTop: 13 }}
+              onClick={refreshConnection}
+              disabled={manualChecking}
+            >
+              <LoaderCircle
+                size={15}
+                style={{
+                  animation: manualChecking
+                    ? 'dtSpin 1s linear infinite'
+                    : 'none',
+                }}
+              />
+
+              {manualChecking
+                ? 'Memeriksa koneksi...'
+                : 'Periksa sekarang'}
+            </button>
+          </div>
+        )}
 
         {/* NOTIFICATION PANEL */}
         {showNotifications && (
