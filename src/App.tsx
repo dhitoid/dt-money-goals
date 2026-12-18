@@ -118,7 +118,7 @@ export default function App() {
   }
 
   if (session) {
-    return <FinanceApp />
+    return <FinanceApp user={session.user} />
   }
 
   return (
