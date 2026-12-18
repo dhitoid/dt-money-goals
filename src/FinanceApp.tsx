@@ -66,6 +66,7 @@ export default function FinanceApp({ user }: { user: User }) {
 
   const [showForm, setShowForm] = useState(false)
   const [showGoalForm, setShowGoalForm] = useState(false)
+  const [editingTransactionId, setEditingTransactionId] = useState<string | null>(null)
   const [deleteRequest, setDeleteRequest] = useState<DeleteRequest>(null)
 
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([])
@@ -206,53 +207,101 @@ export default function FinanceApp({ user }: { user: User }) {
     }
   })
 
+  function openEditTransaction(transaction: FinanceTransaction) {
+    setEditingTransactionId(transaction.id)
+  
+    setForm({
+      title: transaction.title,
+      amount: formatAmountInput(String(transaction.amount)),
+      type: transaction.type,
+      category: transaction.category,
+      source: transaction.source,
+      date: transaction.date,
+    })
+  
+    setShowForm(true)
+  }
+
   // TAMBAH TRANSAKSI
   async function addTransaction() {
     const amount = parseAmount(form.amount)
-
+  
     if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0) {
       window.alert('Lengkapi nama transaksi dan nominal dengan benar.')
       return
     }
-
+  
     if (!form.date) {
       window.alert('Pilih tanggal transaksi.')
       return
     }
-
+  
     setSaving(true)
-
+  
     try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .insert({
-          user_id: user.id,
-          title: form.title.trim(),
-          amount,
-          type: form.type,
-          category: form.category,
-          source: form.source,
-          date: form.date,
-          space,
-        })
-        .select()
-        .single()
-
-      if (error) throw error
-
-      const item: FinanceTransaction = {
-        id: data.id,
-        title: data.title,
-        amount: Number(data.amount),
-        type: data.type,
-        category: data.category,
-        source: data.source,
-        date: data.date,
-        space: data.space,
+      const payload = {
+        title: form.title.trim(),
+        amount,
+        type: form.type,
+        category: form.category,
+        source: form.source,
+        date: form.date,
+        space,
       }
-
-      setTransactions(previous => [item, ...previous])
-
+  
+      if (editingTransactionId) {
+        const { data, error } = await supabase
+          .from('transactions')
+          .update(payload)
+          .eq('id', editingTransactionId)
+          .eq('user_id', user.id)
+          .select()
+          .single()
+  
+        if (error) throw error
+  
+        const updatedTransaction: FinanceTransaction = {
+          id: data.id,
+          title: data.title,
+          amount: Number(data.amount),
+          type: data.type,
+          category: data.category,
+          source: data.source,
+          date: data.date,
+          space: data.space,
+        }
+  
+        setTransactions(previous =>
+          previous.map(item =>
+            item.id === editingTransactionId ? updatedTransaction : item
+          )
+        )
+      } else {
+        const { data, error } = await supabase
+          .from('transactions')
+          .insert({
+            ...payload,
+            user_id: user.id,
+          })
+          .select()
+          .single()
+  
+        if (error) throw error
+  
+        const newTransaction: FinanceTransaction = {
+          id: data.id,
+          title: data.title,
+          amount: Number(data.amount),
+          type: data.type,
+          category: data.category,
+          source: data.source,
+          date: data.date,
+          space: data.space,
+        }
+  
+        setTransactions(previous => [newTransaction, ...previous])
+      }
+  
       setForm({
         title: '',
         amount: '',
@@ -261,7 +310,8 @@ export default function FinanceApp({ user }: { user: User }) {
         source: space === 'business' ? 'DT NFC ID' : 'Pribadi',
         date: getLocalDate(),
       })
-
+  
+      setEditingTransactionId(null)
       setShowForm(false)
     } catch (error) {
       console.error('Gagal menyimpan transaksi:', error)
@@ -759,6 +809,7 @@ export default function FinanceApp({ user }: { user: User }) {
               <TransactionList
                 items={visible.slice(0, 5)}
                 onDelete={requestDeleteTransaction}
+                onEdit={openEditTransaction}
               />
             </section>
           </motion.div>
@@ -779,11 +830,12 @@ export default function FinanceApp({ user }: { user: User }) {
             </div>
 
             <div className="panel transactions-panel">
-              <TransactionList
-                items={filtered}
-                emptyText="Belum ada transaksi yang cocok."
-                onDelete={requestDeleteTransaction}
-              />
+            <TransactionList
+              items={filtered}
+              emptyText="Belum ada transaksi yang cocok."
+              onDelete={requestDeleteTransaction}
+              onEdit={openEditTransaction}
+            />
             </div>
           </div>
         )}
@@ -961,7 +1013,7 @@ export default function FinanceApp({ user }: { user: User }) {
         <div className="modal-backdrop" onClick={() => !saving && setShowForm(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-head">
-              <div><span className="eyebrow">CATAT KEUANGAN</span><h2>Tambah transaksi</h2></div>
+              <div>   <span className="eyebrow">CATAT KEUANGAN</span>   <h2>{editingTransactionId ? 'Edit transaksi' : 'Tambah transaksi'}</h2> </div>
               <button className="icon-btn" onClick={() => !saving && setShowForm(false)} aria-label="Tutup">
                 <X size={19}/>
               </button>
@@ -1007,9 +1059,12 @@ export default function FinanceApp({ user }: { user: User }) {
             <label>Tanggal
               <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })}/>
             </label>
-
             <button className="primary-btn submit-btn" onClick={addTransaction} disabled={saving}>
-              {saving ? 'Menyimpan...' : 'Simpan transaksi'}
+              {saving
+                ? 'Menyimpan...'
+                : editingTransactionId
+                  ? 'Simpan perubahan'
+                  : 'Simpan transaksi'}
             </button>
             <p className="modal-note">Data tersimpan di Supabase Cloud dan terhubung dengan akunmu.</p>
           </div>
@@ -1141,10 +1196,12 @@ function TransactionList({
   items,
   emptyText = 'Belum ada transaksi. Tambahkan transaksi pertamamu.',
   onDelete,
+  onEdit,
 }: {
   items: FinanceTransaction[]
   emptyText?: string
   onDelete: (transaction: FinanceTransaction) => void
+  onEdit: (transaction: FinanceTransaction) => void
 }) {
   if (!items.length) {
     return (
@@ -1161,21 +1218,35 @@ function TransactionList({
       {items.map(t => (
         <div className="transaction-row" key={t.id}>
           <div className={`transaction-symbol ${t.type}`}>
-            {t.type === 'income' ? <ArrowDownLeft size={18}/> : <ArrowUpRight size={18}/>}
+            {t.type === 'income'
+              ? <ArrowDownLeft size={18}/>
+              : <ArrowUpRight size={18}/>}
           </div>
 
           <div className="transaction-info">
             <strong>{t.title}</strong>
             <span>
-              {t.category} · {t.source} · {new Date(`${t.date}T00:00:00`).toLocaleDateString('id-ID', {
-                day: 'numeric', month: 'short'
-              })}
+              {t.category} · {t.source} · {
+                new Date(`${t.date}T00:00:00`).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'short'
+                })
+              }
             </span>
           </div>
 
           <strong className={t.type === 'income' ? 'amount-income' : 'amount-expense'}>
             {t.type === 'income' ? '+' : '−'}{money(t.amount)}
           </strong>
+
+          <button
+            className="icon-btn"
+            onClick={() => onEdit(t)}
+            aria-label={`Edit transaksi ${t.title}`}
+            title="Edit transaksi"
+          >
+            <Pencil size={15}/>
+          </button>
 
           <button
             className="icon-btn transaction-delete-btn"
