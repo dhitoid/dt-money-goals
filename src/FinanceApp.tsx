@@ -7,7 +7,7 @@ import {
   ChevronDown, CircleHelp, Download, LayoutDashboard, Menu, Plus,
   Search, Settings, Target, Wallet, X, Laptop, Building2, CreditCard,
   TrendingUp, ReceiptText, CalendarDays, Sparkles, SlidersHorizontal,
-  Trash2, AlertTriangle, Pencil, LogOut
+  Trash2, AlertTriangle, Pencil, LogOut, Bell, CheckCheck
 } from 'lucide-react'
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -62,6 +62,8 @@ export default function FinanceApp({ user }: { user: User }) {
   const [page, setPage] = useState<Page>('Overview')
   const [space, setSpace] = useState<SpaceType>('personal')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [showNotifications, setShowNotifications] = useState(false)
+  const [readNotifications, setReadNotifications] = useState<string[]>([])
 
   const [showForm, setShowForm] = useState(false)
   const [showGoalForm, setShowGoalForm] = useState(false)
@@ -168,6 +170,132 @@ export default function FinanceApp({ user }: { user: User }) {
   )
 
   const visibleGoals = goals
+
+// SMART NOTIFICATION ENGINE
+const notifications = useMemo(() => {
+  const today = getLocalDate()
+  const currentDate = new Date(today + 'T00:00:00')
+
+  const currentMonth = today.slice(0, 7)
+
+  const previousDate = new Date(currentDate)
+  previousDate.setMonth(previousDate.getMonth() - 1)
+
+  const previousMonth = [
+    previousDate.getFullYear(),
+    String(previousDate.getMonth() + 1).padStart(2, '0'),
+  ].join('-')
+
+  const currentDay = Number(today.slice(8, 10))
+
+  const currentMonthExpense = visible
+    .filter(t =>
+      t.type === 'expense' &&
+      t.date.startsWith(currentMonth)
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const previousMonthExpense = visible
+    .filter(t =>
+      t.type === 'expense' &&
+      t.date.startsWith(previousMonth) &&
+      Number(t.date.slice(8, 10)) <= currentDay
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const currentMonthIncome = visible
+    .filter(t =>
+      t.type === 'income' &&
+      t.date.startsWith(currentMonth)
+    )
+    .reduce((sum, t) => sum + t.amount, 0)
+
+  const results: {
+    id: string
+    type: 'warning' | 'success' | 'info'
+    title: string
+    message: string
+    date: string
+  }[] = []
+
+  // TARGET MENDEKATI DEADLINE ATAU TERLAMBAT
+  goals.forEach(goal => {
+    if (!goal.deadline || goal.saved >= goal.target) return
+
+    const deadline = new Date(goal.deadline + 'T00:00:00')
+    const remaining = Math.ceil(
+      (deadline.getTime() - currentDate.getTime()) /
+      (1000 * 60 * 60 * 24)
+    )
+
+    if (remaining < 0) {
+      results.push({
+        id: 'goal-overdue-' + goal.id,
+        type: 'warning',
+        title: 'Target melewati deadline',
+        message: goal.name + ' belum tercapai dan deadline sudah terlewati.',
+        date: goal.deadline,
+      })
+    } else if (remaining <= 7) {
+      results.push({
+        id: 'goal-deadline-' + goal.id,
+        type: 'info',
+        title: 'Deadline target mendekat',
+        message: goal.name + ' memiliki sisa waktu ' + remaining + ' hari.',
+        date: goal.deadline,
+      })
+    }
+  })
+
+  // PENGELUARAN MENINGKAT
+  if (
+    previousMonthExpense > 0 &&
+    currentMonthExpense > previousMonthExpense * 1.2
+  ) {
+    const increase = Math.round(
+      ((currentMonthExpense - previousMonthExpense) /
+        previousMonthExpense) * 100
+    )
+
+    results.push({
+      id: 'expense-increase-' + currentMonth,
+      type: 'warning',
+      title: 'Pengeluaran meningkat',
+      message:
+        'Pengeluaran naik ' + increase +
+        '% dibanding periode yang sama bulan sebelumnya.',
+      date: today,
+    })
+  }
+
+  // PENGELUARAN MELEBIHI PEMASUKAN
+  if (
+    currentMonthExpense > currentMonthIncome &&
+    currentMonthExpense > 0
+  ) {
+    results.push({
+      id: 'negative-cashflow-' + currentMonth,
+      type: 'warning',
+      title: 'Arus kas negatif',
+      message:
+        'Pengeluaran bulan ini lebih besar daripada pemasukan.',
+      date: today,
+    })
+  }
+
+  return results.sort((a, b) => {
+    const priority = { warning: 0, info: 1, success: 2 }
+    return priority[a.type] - priority[b.type]
+  })
+}, [visible, goals])
+
+const unreadNotifications = notifications.filter(
+  notification => !readNotifications.includes(notification.id)
+)
+
+function markAllNotificationsRead() {
+  setReadNotifications(notifications.map(item => item.id))
+}
 
   const income = visible
     .filter(t => t.type === 'income')
@@ -801,18 +929,123 @@ function exportReportCSV() {
             </div>
           </div>
 
-          <div className="top-actions">
-            <div className="date-chip">
-              <CalendarDays size={15}/>
-              <span>{new Intl.DateTimeFormat('id-ID', {
-                day: 'numeric', month: 'short', year: 'numeric'
-              }).format(new Date())}</span>
-            </div>
-            <button className="primary-btn" onClick={() => setShowForm(true)}>
-              <Plus size={17}/><span>Tambah transaksi</span>
-            </button>
-          </div>
+<div className="top-actions">
+  <div className="date-chip">
+    <CalendarDays size={15}/>
+    <span>{new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    }).format(new Date())}</span>
+  </div>
+
+  <button
+    className="notification-trigger"
+    onClick={() => setShowNotifications(!showNotifications)}
+    aria-label="Buka notifikasi"
+    title="Notifikasi"
+  >
+    <Bell size={19}/>
+
+    {unreadNotifications.length > 0 && (
+      <span className="notification-count">
+        {unreadNotifications.length > 9
+          ? '9+'
+          : unreadNotifications.length}
+      </span>
+    )}
+  </button>
+
+  <button
+    className="primary-btn"
+    onClick={openAddTransaction}
+  >
+    <Plus size={17}/>
+    <span>Tambah transaksi</span>
+  </button>
+</div>
         </header>
+
+{showNotifications && (
+  <div className="notification-panel">
+    <div className="notification-panel-head">
+      <div>
+        <h3>Notifikasi</h3>
+        <p>
+          {unreadNotifications.length} belum dibaca
+        </p>
+      </div>
+
+      <div className="notification-head-actions">
+        {notifications.length > 0 && (
+          <button
+            className="notification-read-btn"
+            onClick={markAllNotificationsRead}
+          >
+            <CheckCheck size={15}/>
+            Tandai dibaca
+          </button>
+        )}
+
+        <button
+          className="icon-btn"
+          onClick={() => setShowNotifications(false)}
+          aria-label="Tutup notifikasi"
+        >
+          <X size={18}/>
+        </button>
+      </div>
+    </div>
+
+    {notifications.length > 0 ? (
+      <div className="notification-list">
+        {notifications.map(item => (
+          <div
+            className={`notification-item ${item.type} ${
+              readNotifications.includes(item.id)
+                ? 'notification-read'
+                : ''
+            }`}
+            key={item.id}
+          >
+            <div className="notification-item-icon">
+              {item.type === 'warning'
+                ? <AlertTriangle size={18}/>
+                : <Bell size={18}/>}
+            </div>
+
+            <div className="notification-item-content">
+              <strong>{item.title}</strong>
+              <p>{item.message}</p>
+              <small>
+                {new Date(item.date + 'T00:00:00')
+                  .toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                  })}
+              </small>
+            </div>
+
+            {!readNotifications.includes(item.id) && (
+              <span className="notification-unread-dot"/>
+            )}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className="notification-empty">
+        <div className="empty-icon">
+          <Bell size={22}/>
+        </div>
+        <strong>Semua aman!</strong>
+        <p>
+          Belum ada peringatan keuangan untuk workspace ini.
+        </p>
+      </div>
+    )}
+  </div>
+)}
 
         {loadError && (
           <div className="panel" style={{ margin: '16px', padding: '16px' }}>
