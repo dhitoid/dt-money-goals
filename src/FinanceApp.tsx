@@ -32,6 +32,9 @@ import {
   LogOut,
   Bell,
   CheckCheck,
+  Wifi,
+  WifiOff,
+  LoaderCircle,
 } from 'lucide-react'
 import {
   Area,
@@ -158,6 +161,9 @@ export default function FinanceApp({ user }: { user: User }) {
   const [saving, setSaving] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [connectionStatus, setConnectionStatus] = useState<
+    'checking' | 'online' | 'offline'
+  >('checking')
 
   const [query, setQuery] = useState('')
   const [reportMonth, setReportMonth] =
@@ -165,6 +171,90 @@ export default function FinanceApp({ user }: { user: User }) {
 
   const [form, setForm] = useState(emptyTransactionForm)
   const [goalForm, setGoalForm] = useState(emptyGoalForm)
+
+  // =========================================
+  // INTERNET CONNECTION MONITOR
+  // =========================================
+  
+  useEffect(() => {
+    let active = true
+    let checking = false
+  
+    async function checkConnection() {
+      if (checking) return
+      checking = true
+  
+      if (!navigator.onLine) {
+        if (active) setConnectionStatus('offline')
+        checking = false
+        return
+      }
+  
+      try {
+        const { error } = await supabase
+          .from('transactions')
+          .select('id')
+          .limit(1)
+  
+        if (!active) return
+  
+        const message = error?.message?.toLowerCase() || ''
+  
+        const networkError =
+          message.includes('failed to fetch') ||
+          message.includes('networkerror') ||
+          message.includes('load failed') ||
+          message.includes('timeout')
+  
+        setConnectionStatus(
+          networkError ? 'offline' : 'online'
+        )
+      } catch {
+        if (active) setConnectionStatus('offline')
+      } finally {
+        checking = false
+      }
+    }
+  
+    function handleOnline() {
+      checkConnection()
+    }
+  
+    function handleOffline() {
+      setConnectionStatus('offline')
+    }
+  
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        checkConnection()
+      }
+    }
+  
+    checkConnection()
+  
+    const interval = window.setInterval(
+      checkConnection,
+      30000
+    )
+  
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibility
+    )
+  
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibility
+      )
+    }
+  }, [])
 
   // =========================================
   // LOAD DATA DARI SUPABASE
@@ -1224,6 +1314,62 @@ export default function FinanceApp({ user }: { user: User }) {
           </div>
 
           <div className="top-actions">
+            <div
+              title={
+                connectionStatus === 'online'
+                  ? 'Internet dan Supabase terhubung'
+                  : connectionStatus === 'offline'
+                    ? 'Koneksi internet terputus'
+                    : 'Memeriksa koneksi...'
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                padding: '8px 11px',
+                borderRadius: 30,
+                fontSize: 11,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                background:
+                  connectionStatus === 'online'
+                    ? 'rgba(32,183,122,0.10)'
+                    : connectionStatus === 'offline'
+                      ? 'rgba(225,80,90,0.10)'
+                      : 'rgba(150,150,150,0.10)',
+                color:
+                  connectionStatus === 'online'
+                    ? '#159765'
+                    : connectionStatus === 'offline'
+                      ? '#dc4c57'
+                      : '#9299a8',
+                border:
+                  `1px solid ${
+                    connectionStatus === 'online'
+                      ? 'rgba(32,183,122,0.20)'
+                      : connectionStatus === 'offline'
+                        ? 'rgba(225,80,90,0.20)'
+                        : 'rgba(150,150,150,0.15)'
+                  }`,
+              }}
+            >
+              {connectionStatus === 'online' ? (
+                <Wifi size={14} />
+              ) : connectionStatus === 'offline' ? (
+                <WifiOff size={14} />
+              ) : (
+                <LoaderCircle
+                  size={14}
+                  style={{ animation: 'dtSpin 1s linear infinite' }}
+                />
+              )}
+            
+              {connectionStatus === 'online'
+                ? 'Online'
+                : connectionStatus === 'offline'
+                  ? 'Offline'
+                  : 'Memeriksa'}
+            </div>
             <div className="date-chip">
               <CalendarDays size={15} />
               <span>
