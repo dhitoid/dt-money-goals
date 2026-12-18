@@ -621,3 +621,217 @@
     gap: 14px;
   }
 }
+
+/* =========================================
+   DT MONEY GOALS — SMART NOTIFICATIONS
+========================================= */
+
+.top-actions {
+  position: relative;
+}
+
+.notification-trigger {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border, #e8ebf0);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: .2s ease;
+}
+
+.notification-trigger:hover {
+  background: var(--surface-soft, #f7f8fa);
+}
+
+.notification-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: #e45151;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  border: 2px solid var(--surface, #fff);
+}
+
+.notification-panel {
+  position: absolute;
+  z-index: 100;
+  top: 76px;
+  right: 24px;
+  width: min(390px, calc(100vw - 32px));
+  max-height: min(540px, calc(100vh - 110px));
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--border, #e8ebf0);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, .13);
+}
+
+.notification-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border, #e8ebf0);
+}
+
+.notification-panel-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.notification-panel-head p {
+  margin: 4px 0 0;
+  color: var(--muted, #8b93a1);
+  font-size: 12px;
+}
+
+.notification-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.notification-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #8b93a1);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.notification-read-btn:hover {
+  color: inherit;
+}
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.notification-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--border, #e8ebf0);
+}
+
+.notification-item:last-child {
+  border-bottom: 0;
+}
+
+.notification-item-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #fef0e8;
+  color: #d97735;
+}
+
+.notification-item.info .notification-item-icon {
+  background: #edf3ff;
+  color: #4777c8;
+}
+
+.notification-item-content {
+  flex: 1;
+  min-width: 0;
+  padding-right: 10px;
+}
+
+.notification-item-content strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.notification-item-content p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted, #8b93a1);
+}
+
+.notification-item-content small {
+  display: block;
+  margin-top: 7px;
+  font-size: 10px;
+  color: var(--muted, #8b93a1);
+}
+
+.notification-unread-dot {
+  position: absolute;
+  right: 5px;
+  top: 21px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4777c8;
+}
+
+.notification-read {
+  opacity: .58;
+}
+
+.notification-empty {
+  padding: 35px 12px;
+  text-align: center;
+}
+
+.notification-empty strong {
+  display: block;
+  margin-top: 12px;
+}
+
+.notification-empty p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted, #8b93a1);
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .notification-panel {
+    position: fixed;
+    top: 76px;
+    right: 12px;
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 100px);
+    box-sizing: border-box;
+  }
+
+  .notification-trigger {
+    width: 40px;
+    height: 40px;
+  }
+
+  .notification-read-btn {
+    font-size: 10px;
+  }
+}
