@@ -5,10 +5,12 @@ import {
   Mail,
   Wallet,
   LoaderCircle,
+  ArrowLeft,
 } from 'lucide-react'
 
 import { supabase } from './lib/supabase'
 import FinanceApp from './FinanceApp'
+import CommandCenter from './CommandCenter'
 
 type AuthMode = 'login' | 'register' | 'reset'
 
@@ -23,6 +25,8 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  const [showFinance, setShowFinance] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -40,6 +44,7 @@ export default function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
+      setShowFinance(false)
       setLoading(false)
     })
 
@@ -118,7 +123,46 @@ export default function App() {
   }
 
   if (session) {
-    return <FinanceApp user={session.user} />
+    if (showFinance) {
+      return (
+        <div>
+          <div
+            style={{
+              padding: '12px 18px',
+              background: '#ffffff',
+              borderBottom: '1px solid #e9edf2',
+            }}
+          >
+            <button
+              onClick={() => setShowFinance(false)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                border: '1px solid #e5e7eb',
+                background: '#ffffff',
+                borderRadius: 12,
+                padding: '10px 14px',
+                fontWeight: 600,
+                color: '#202634',
+              }}
+            >
+              <ArrowLeft size={17} />
+              Kembali ke Command Center
+            </button>
+          </div>
+
+          <FinanceApp user={session.user} />
+        </div>
+      )
+    }
+
+    return (
+      <CommandCenter
+        user={session.user}
+        onOpenFinance={() => setShowFinance(true)}
+      />
+    )
   }
 
   return (
