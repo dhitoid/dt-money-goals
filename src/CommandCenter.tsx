@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import { supabase } from './lib/supabase'
+import PropertyCRM from './PropertyCRM'
 
 type Transaction = {
   id: string
@@ -60,6 +61,7 @@ export default function CommandCenter({
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [showPropertyCRM, setShowPropertyCRM] = useState(false)
 
   useEffect(() => {
     let mounted = true
@@ -127,13 +129,21 @@ export default function CommandCenter({
   }, [transactions])
 
   const username = user.email?.split('@')[0] || 'Pengguna'
+  if (showPropertyCRM) {
+  return (
+    <PropertyCRM
+      user={user}
+      onBack={() => setShowPropertyCRM(false)}
+    />
+  )
+}
 
   const modules = [
     {
       title: 'Property CRM',
       description: 'Kelola prospek dan follow-up properti.',
       icon: BriefcaseBusiness,
-      active: false,
+      active: true,
     },
     {
       title: 'Finance',
@@ -288,7 +298,11 @@ export default function CommandCenter({
                   item.active ? 'cc-module-active' : ''
                 }`}
                 onClick={() => {
-                  if (item.active) onOpenFinance()
+                  if (item.title === 'Property CRM') {
+                    setShowPropertyCRM(true)
+                  } else if (item.title === 'Finance') {
+                    onOpenFinance()
+                  }
                 }}
                 disabled={!item.active}
               >
