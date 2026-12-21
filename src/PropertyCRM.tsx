@@ -181,7 +181,7 @@ function getWhatsAppUrl(phone: string | null) {
   return `https://wa.me/${number}`
 }
 
-const VAPID_PUBLIC_KEY = 'MASUKKAN_VAPID_PUBLIC_KEY_DI_SINI'
+const VAPID_PUBLIC_KEY = 'BI6WAjpyawaGRWWuS51wpuqeEzkkQQcU52OkrUJaFCXSR9x2Lx_XqkURwOWPuIbGXVVtBxiWyFhx6Ru4-BEOgTQ'
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
