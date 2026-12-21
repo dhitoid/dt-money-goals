@@ -16,6 +16,7 @@ import {
   Save,
   LoaderCircle,
   ChevronDown,
+  Bell,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -180,6 +181,22 @@ function getWhatsAppUrl(phone: string | null) {
   return `https://wa.me/${number}`
 }
 
+const VAPID_PUBLIC_KEY = 'MASUKKAN_VAPID_PUBLIC_KEY_DI_SINI'
+
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+
+  const base64 = (base64String + padding)
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
+
+  const rawData = window.atob(base64)
+
+  return Uint8Array.from(
+    [...rawData].map(char => char.charCodeAt(0)),
+  )
+}
+
 export default function PropertyCRM({
   user,
   onBack,
@@ -200,6 +217,9 @@ export default function PropertyCRM({
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [message, setMessage] = useState('')
   const [savingMessage, setSavingMessage] = useState(false)
+  const [pushLoading, setPushLoading] = useState(false)
+  const [pushStatus, setPushStatus] = useState('')
+  const [pushEnabled, setPushEnabled] = useState(false)
 
   const loadLeads = useCallback(async () => {
     setLoading(true)
@@ -276,6 +296,88 @@ export default function PropertyCRM({
 
     setShowForm(true)
   }
+
+async function enablePushNotifications() {
+  if (pushLoading) return
+
+  setPushLoading(true)
+  setPushStatus('')
+
+  try {
+    if (!('serviceWorker' in navigator)) {
+      throw new Error('Browser tidak mendukung Service Worker.')
+    }
+
+    if (!('PushManager' in window)) {
+      throw new Error('Browser tidak mendukung Push Notification.')
+    }
+
+    if (!('Notification' in window)) {
+      throw new Error('Browser tidak mendukung izin notifikasi.')
+    }
+
+    if (
+      VAPID_PUBLIC_KEY === 'MASUKKAN_VAPID_PUBLIC_KEY_DI_SINI'
+    ) {
+      throw new Error('VAPID Public Key belum dimasukkan.')
+    }
+
+    const permission = await Notification.requestPermission()
+
+    if (permission !== 'granted') {
+      throw new Error('Izin notifikasi belum diberikan.')
+    }
+
+    const registration = await navigator.serviceWorker.ready
+
+    let subscription = await registration.pushManager.getSubscription()
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(
+          VAPID_PUBLIC_KEY,
+        ),
+      })
+    }
+
+    const subscriptionJSON = subscription.toJSON()
+
+    const p256dh = subscriptionJSON.keys?.p256dh
+    const auth = subscriptionJSON.keys?.auth
+
+    if (!subscription.endpoint || !p256dh || !auth) {
+      throw new Error('Data Push Subscription tidak lengkap.')
+    }
+
+    const { error } = await supabase
+      .from('push_subscriptions')
+      .insert({
+        owner_id: user.id,
+        endpoint: subscription.endpoint,
+        p256dh,
+        auth,
+        user_agent: navigator.userAgent,
+      })
+
+    if (error && error.code !== '23505') {
+      throw error
+    }
+
+    setPushEnabled(true)
+    setPushStatus('Notifikasi berhasil diaktifkan pada perangkat ini.')
+  } catch (err) {
+    console.error('Push notification error:', err)
+
+    setPushStatus(
+      err instanceof Error
+        ? err.message
+        : 'Gagal mengaktifkan notifikasi.',
+    )
+  } finally {
+    setPushLoading(false)
+  }
+}
 
   async function saveLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -421,6 +523,22 @@ export default function PropertyCRM({
           <p>Kelola prospek dan proses penjualan properti.</p>
         </div>
 
+<button
+  type="button"
+  className="crm-primary"
+  onClick={() => void enablePushNotifications()}
+  disabled={pushLoading || pushEnabled}
+  style={{ marginRight: 8 }}
+>
+  {pushLoading ? (
+    <LoaderCircle className="crm-spin" size={17} />
+  ) : (
+    <Bell size={17} />
+  )}
+
+  {pushEnabled ? 'Notifikasi Aktif' : 'Aktifkan Notifikasi'}
+</button>
+
         <button
           className="crm-refresh"
           onClick={() => void loadLeads()}
@@ -430,6 +548,16 @@ export default function PropertyCRM({
           <RefreshCw size={17} />
         </button>
       </header>
+
+{pushStatus && (
+  <div
+    className="crm-error"
+    role="status"
+    style={{ marginBottom: 12 }}
+  >
+    {pushStatus}
+  </div>
+)}
 
       {error && <div className="crm-error">{error}</div>}
 
