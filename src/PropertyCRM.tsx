@@ -316,12 +316,6 @@ async function enablePushNotifications() {
       throw new Error('Browser tidak mendukung izin notifikasi.')
     }
 
-    if (
-      VAPID_PUBLIC_KEY === 'BI6WAjpyawaGRWWuS51wpuqeEzkkQQcU52OkrUJaFCXSR9x2Lx_XqkURwOWPuIbGXVVtBxiWyFhx6Ru4-BEOgTQ'
-    ) {
-      throw new Error('VAPID Public Key belum dimasukkan.')
-    }
-
     const permission = await Notification.requestPermission()
 
     if (permission !== 'granted') {
