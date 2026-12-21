@@ -8,7 +8,6 @@ import {
   ChevronRight,
   CreditCard,
   Globe,
-  LayoutDashboard,
   LoaderCircle,
   Sparkles,
   Target,
