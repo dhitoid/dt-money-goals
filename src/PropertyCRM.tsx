@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
-  ArrowLeft, Plus, Search, RefreshCw, Users, Phone,
-  MapPin, CalendarDays, MessageSquare, Pencil, Trash2,
-  X, Save, LoaderCircle, ChevronDown
+  ArrowLeft,
+  Plus,
+  Search,
+  RefreshCw,
+  Users,
+  Phone,
+  MapPin,
+  CalendarDays,
+  MessageSquare,
+  Pencil,
+  Trash2,
+  X,
+  Save,
+  LoaderCircle,
+  ChevronDown,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -16,13 +28,15 @@ type Status =
   | 'won'
   | 'lost'
 
+type Temperature = 'cold' | 'warm' | 'hot'
+
 type Lead = {
   id: string
   owner_id: string
   name: string
   phone: string | null
   email: string | null
-  temperature: 'cold' | 'warm' | 'hot'
+  temperature: Temperature
   status: Status
   score: number
   budget: number | null
@@ -46,6 +60,25 @@ type Conversation = {
   created_at: string
 }
 
+type LeadForm = {
+  name: string
+  phone: string
+  email: string
+  temperature: Temperature
+  status: Status
+  score: number
+  budget: string
+  location: string
+  property_type: string
+  timeline: string
+  payment_method: string
+  decision_maker: string
+  buying_intent: string
+  source: string
+  notes: string
+  next_follow_up: string
+}
+
 const statuses: { value: Status; label: string }[] = [
   { value: 'new', label: 'Baru' },
   { value: 'contacted', label: 'Dihubungi' },
@@ -56,12 +89,12 @@ const statuses: { value: Status; label: string }[] = [
   { value: 'lost', label: 'Lost' },
 ]
 
-const emptyForm = {
+const emptyForm: LeadForm = {
   name: '',
   phone: '',
   email: '',
-  temperature: 'warm' as 'cold' | 'warm' | 'hot',
-  status: 'new' as Status,
+  temperature: 'cold',
+  status: 'new',
   score: 0,
   budget: '',
   location: '',
@@ -104,7 +137,11 @@ function calculateLeadScore(lead: {
 
   const timeline = (lead.timeline || '').toLowerCase()
 
-  if (/segera|0.?3 bulan|1.?3 bulan|1 bulan|2 bulan|3 bulan/.test(timeline)) {
+  if (
+    /segera|0.?3 bulan|1.?3 bulan|1 bulan|2 bulan|3 bulan/.test(
+      timeline,
+    )
+  ) {
     score += 20
   } else if (/3.?6 bulan|6 bulan/.test(timeline)) {
     score += 15
@@ -121,7 +158,7 @@ function calculateLeadScore(lead: {
   return Math.min(score, 100)
 }
 
-function getTemperature(score: number): 'cold' | 'warm' | 'hot' {
+function getTemperature(score: number): Temperature {
   if (score >= 70) return 'hot'
   if (score >= 40) return 'warm'
   return 'cold'
@@ -158,7 +195,7 @@ export default function PropertyCRM({
   const [filter, setFilter] = useState('all')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Lead | null>(null)
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState<LeadForm>(emptyForm)
   const [selected, setSelected] = useState<Lead | null>(null)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [message, setMessage] = useState('')
@@ -209,17 +246,18 @@ export default function PropertyCRM({
 
   function openNewForm() {
     setEditing(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm })
     setShowForm(true)
   }
 
   function openEditForm(lead: Lead) {
     setEditing(lead)
+
     setForm({
       name: lead.name || '',
       phone: lead.phone || '',
       email: lead.email || '',
-      temperature: lead.temperature || 'warm',
+      temperature: lead.temperature || 'cold',
       status: lead.status || 'new',
       score: lead.score || 0,
       budget: lead.budget?.toString() || '',
@@ -235,6 +273,7 @@ export default function PropertyCRM({
         ? lead.next_follow_up.slice(0, 16)
         : '',
     })
+
     setShowForm(true)
   }
 
@@ -243,29 +282,29 @@ export default function PropertyCRM({
     setSaving(true)
     setError('')
 
-const score = calculateLeadScore(form)
+    const score = calculateLeadScore(form)
 
-const payload = {
-  owner_id: user.id,
-  name: form.name.trim(),
-  phone: form.phone.trim() || null,
-  email: form.email.trim() || null,
-  temperature: getTemperature(score),
-  status: form.status,
-  score,
-  budget: form.budget ? Number(form.budget) : null,
-  location: form.location.trim() || null,
-  property_type: form.property_type.trim() || null,
-  timeline: form.timeline.trim() || null,
-  payment_method: form.payment_method.trim() || null,
-  decision_maker: form.decision_maker.trim() || null,
-  buying_intent: form.buying_intent.trim() || null,
-  source: form.source.trim() || 'Lainnya',
-  notes: form.notes.trim() || null,
-  next_follow_up: form.next_follow_up
-    ? new Date(form.next_follow_up).toISOString()
-    : null,
-}
+    const payload = {
+      owner_id: user.id,
+      name: form.name.trim(),
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      temperature: getTemperature(score),
+      status: form.status,
+      score,
+      budget: form.budget ? Number(form.budget) : null,
+      location: form.location.trim() || null,
+      property_type: form.property_type.trim() || null,
+      timeline: form.timeline.trim() || null,
+      payment_method: form.payment_method.trim() || null,
+      decision_maker: form.decision_maker.trim() || null,
+      buying_intent: form.buying_intent.trim() || null,
+      source: form.source.trim() || 'Lainnya',
+      notes: form.notes.trim() || null,
+      next_follow_up: form.next_follow_up
+        ? new Date(form.next_follow_up).toISOString()
+        : null,
+    }
 
     const result = editing
       ? await supabase
@@ -287,7 +326,11 @@ const payload = {
   }
 
   async function deleteLead(lead: Lead) {
-    if (!window.confirm(`Hapus prospek ${lead.name}? Riwayat percakapan juga akan terhapus.`)) {
+    if (
+      !window.confirm(
+        `Hapus prospek ${lead.name}? Riwayat percakapan juga akan terhapus.`,
+      )
+    ) {
       return
     }
 
@@ -303,14 +346,17 @@ const payload = {
     }
 
     if (selected?.id === lead.id) setSelected(null)
+
     await loadLeads()
   }
 
   async function addConversation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
     if (!selected || !message.trim()) return
 
     setSavingMessage(true)
+    setError('')
 
     const { error } = await supabase
       .from('crm_conversations')
@@ -334,21 +380,33 @@ const payload = {
 
   const filtered = leads.filter(lead => {
     const term = search.toLowerCase()
+
     const matchesSearch =
       lead.name.toLowerCase().includes(term) ||
       (lead.phone || '').toLowerCase().includes(term) ||
       (lead.location || '').toLowerCase().includes(term)
 
-    return matchesSearch &&
+    return (
+      matchesSearch &&
       (filter === 'all' || lead.status === filter)
+    )
   })
 
-  const hotCount = leads.filter(l => l.temperature === 'hot').length
-  const followUps = leads.filter(l => {
-    if (!l.next_follow_up) return false
-    return new Date(l.next_follow_up).getTime() <=
+  const hotCount = leads.filter(
+    lead => lead.temperature === 'hot',
+  ).length
+
+  const followUps = leads.filter(lead => {
+    if (!lead.next_follow_up) return false
+
+    return (
+      new Date(lead.next_follow_up).getTime() <=
       new Date().setHours(23, 59, 59, 999)
+    )
   }).length
+
+  const previewScore = calculateLeadScore(form)
+  const previewTemperature = getTemperature(previewScore)
 
   return (
     <main className="crm-page">
@@ -356,12 +414,19 @@ const payload = {
         <button className="crm-back" onClick={onBack}>
           <ArrowLeft size={18} /> Dashboard
         </button>
+
         <div>
           <span className="crm-eyebrow">DT COMMAND CENTER</span>
           <h1>Property CRM</h1>
           <p>Kelola prospek dan proses penjualan properti.</p>
         </div>
-        <button className="crm-refresh" onClick={() => void loadLeads()}>
+
+        <button
+          className="crm-refresh"
+          onClick={() => void loadLeads()}
+          disabled={loading}
+          aria-label="Refresh data"
+        >
           <RefreshCw size={17} />
         </button>
       </header>
@@ -369,9 +434,23 @@ const payload = {
       {error && <div className="crm-error">{error}</div>}
 
       <section className="crm-stats">
-        <article><Users /><span>Total Prospek</span><strong>{leads.length}</strong></article>
-        <article><Phone /><span>Hot Leads</span><strong>{hotCount}</strong></article>
-        <article><CalendarDays /><span>Follow-up</span><strong>{followUps}</strong></article>
+        <article>
+          <Users />
+          <span>Total Prospek</span>
+          <strong>{leads.length}</strong>
+        </article>
+
+        <article>
+          <Phone />
+          <span>Hot Leads</span>
+          <strong>{hotCount}</strong>
+        </article>
+
+        <article>
+          <CalendarDays />
+          <span>Follow-up</span>
+          <strong>{followUps}</strong>
+        </article>
       </section>
 
       <section className="crm-toolbar">
@@ -383,148 +462,441 @@ const payload = {
             placeholder="Cari nama, WhatsApp, lokasi..."
           />
         </div>
+
         <button className="crm-primary" onClick={openNewForm}>
           <Plus size={18} /> Tambah Prospek
         </button>
       </section>
 
       <div className="crm-filters">
-        <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>Semua ({leads.length})</button>
-        {statuses.map(s => (
+        <button
+          className={filter === 'all' ? 'active' : ''}
+          onClick={() => setFilter('all')}
+        >
+          Semua ({leads.length})
+        </button>
+
+        {statuses.map(status => (
           <button
-            key={s.value}
-            className={filter === s.value ? 'active' : ''}
-            onClick={() => setFilter(s.value)}
+            key={status.value}
+            className={filter === status.value ? 'active' : ''}
+            onClick={() => setFilter(status.value)}
           >
-            {s.label}
+            {status.label}
           </button>
         ))}
       </div>
 
       <section className="crm-lead-list">
         <div className="crm-list-heading">
-          <div><h2>Daftar Prospek</h2><p>{filtered.length} prospek ditemukan</p></div>
+          <div>
+            <h2>Daftar Prospek</h2>
+            <p>{filtered.length} prospek ditemukan</p>
+          </div>
         </div>
 
         {loading ? (
-          <div className="crm-empty"><LoaderCircle className="crm-spin" /> Memuat data...</div>
+          <div className="crm-empty">
+            <LoaderCircle className="crm-spin" />
+            Memuat data...
+          </div>
         ) : filtered.length === 0 ? (
           <div className="crm-empty">
             <Users size={30} />
             <strong>Belum ada prospek</strong>
-            <span>Tambahkan calon pembeli pertama untuk mulai menggunakan CRM.</span>
+            <span>
+              Tambahkan calon pembeli pertama untuk mulai menggunakan CRM.
+            </span>
           </div>
-        ) : filtered.map(lead => (
-          <article className="crm-lead-card" key={lead.id}>
-            <button className="crm-lead-main" onClick={() => void openDetails(lead)}>
-              <div className="crm-lead-avatar">{lead.name.slice(0, 1).toUpperCase()}</div>
-              <div className="crm-lead-copy">
-                <strong>{lead.name}</strong>
-                <small><MapPin size={13} /> {lead.location || 'Lokasi belum ditentukan'}</small>
-              </div>
-              <div className="crm-lead-meta">
-                <span className={`crm-status ${lead.status}`}>{statusLabel(lead.status)}</span>
-                <span className={`crm-temperature ${lead.temperature}`}>{lead.temperature.toUpperCase()}</span>
-                <small>Skor {lead.score}/100</small>
-              </div>
-              <ChevronDown className="crm-card-chevron" size={17} />
-            </button>
-              <div className="crm-lead-bottom">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span>{money(lead.budget)}</span>
-              
-                  {lead.phone && getWhatsAppUrl(lead.phone) && (
-                    <a
-                      href={getWhatsAppUrl(lead.phone)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={e => e.stopPropagation()}
-                      style={{ color: '#16a34a', fontWeight: 600, fontSize: 13 }}
+        ) : (
+          filtered.map(lead => {
+            const whatsappUrl = getWhatsAppUrl(lead.phone)
+
+            return (
+              <article className="crm-lead-card" key={lead.id}>
+                <button
+                  type="button"
+                  className="crm-lead-main"
+                  onClick={() => void openDetails(lead)}
+                >
+                  <div className="crm-lead-avatar">
+                    {lead.name.slice(0, 1).toUpperCase()}
+                  </div>
+
+                  <div className="crm-lead-copy">
+                    <strong>{lead.name}</strong>
+                    <small>
+                      <MapPin size={13} />
+                      {lead.location || 'Lokasi belum ditentukan'}
+                    </small>
+                  </div>
+
+                  <div className="crm-lead-meta">
+                    <span className={`crm-status ${lead.status}`}>
+                      {statusLabel(lead.status)}
+                    </span>
+
+                    <span
+                      className={`crm-temperature ${lead.temperature}`}
                     >
-                      <Phone size={13} style={{ display: 'inline', marginRight: 5 }} />
-                      {lead.phone} · Buka WhatsApp
-                    </a>
-                  )}
+                      {lead.temperature.toUpperCase()}
+                    </span>
+
+                    <small>Skor {lead.score}/100</small>
+                  </div>
+
+                  <ChevronDown
+                    className="crm-card-chevron"
+                    size={17}
+                  />
+                </button>
+
+                <div className="crm-lead-bottom">
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <span>{money(lead.budget)}</span>
+
+                    {whatsappUrl ? (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                          color: '#16a34a',
+                          fontWeight: 600,
+                          fontSize: 13,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <Phone
+                          size={13}
+                          style={{
+                            display: 'inline',
+                            marginRight: 5,
+                          }}
+                        />
+                        {lead.phone} · Buka WhatsApp
+                      </a>
+                    ) : (
+                      <span style={{ fontSize: 12, opacity: 0.6 }}>
+                        {lead.phone || 'Nomor WhatsApp belum tersedia'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(lead)}
+                      aria-label="Edit prospek"
+                    >
+                      <Pencil size={16} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void deleteLead(lead)}
+                      aria-label="Hapus prospek"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
-                <button onClick={() => openEditForm(lead)} aria-label="Edit"><Pencil size={16}/></button>
-                <button onClick={() => void deleteLead(lead)} aria-label="Hapus"><Trash2 size={16}/></button>
-              </div>
-            </div>
-          </article>
-        ))}
+              </article>
+            )
+          })
+        )}
       </section>
 
       {showForm && (
         <div className="crm-modal-backdrop">
           <form className="crm-modal" onSubmit={saveLead}>
             <div className="crm-modal-heading">
-              <div><h2>{editing ? 'Edit Prospek' : 'Tambah Prospek'}</h2><p>Informasi calon pembeli properti</p></div>
-              <button type="button" onClick={() => setShowForm(false)}><X/></button>
+              <div>
+                <h2>{editing ? 'Edit Prospek' : 'Tambah Prospek'}</h2>
+                <p>Informasi calon pembeli properti</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+              >
+                <X />
+              </button>
             </div>
 
-            <label>Nama calon pembeli *
-              <input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="Nama lengkap"/>
-            </label>
-            <label>Nomor WhatsApp
-              <input value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} placeholder="08xxxxxxxxxx"/>
-            </label>
-            <label>Email
-              <input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} placeholder="email@contoh.com"/>
-            </label>
-            <label>Budget (Rp)
-              <input type="number" min="0" value={form.budget} onChange={e => setForm({...form, budget: e.target.value})} placeholder="Contoh: 650000000"/>
-            </label>
-            <label>Lokasi yang diminati
-              <input value={form.location} onChange={e => setForm({...form, location: e.target.value})} placeholder="Contoh: Gunung Sindur"/>
-            </label>
-            <label>Jenis properti
-              <input value={form.property_type} onChange={e => setForm({...form, property_type: e.target.value})} placeholder="Rumah, tanah, ruko..."/>
-            </label>
-            <label>Status pipeline
-              <select value={form.status} onChange={e => setForm({...form, status: e.target.value as Status})}>
-                {statuses.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </label>
-            <label>Temperatur prospek (otomatis)
+            <label>
+              Nama calon pembeli *
               <input
-                value={getTemperature(calculateLeadScore(form)).toUpperCase()}
-                readOnly
+                required
+                value={form.name}
+                onChange={e =>
+                  setForm({ ...form, name: e.target.value })
+                }
+                placeholder="Nama lengkap"
               />
             </label>
-            
-            <label>Skor prospek (otomatis)
+
+            <label>
+              Nomor WhatsApp
+              <input
+                value={form.phone}
+                onChange={e =>
+                  setForm({ ...form, phone: e.target.value })
+                }
+                placeholder="08xxxxxxxxxx"
+              />
+            </label>
+
+            <label>
+              Email
+              <input
+                type="email"
+                value={form.email}
+                onChange={e =>
+                  setForm({ ...form, email: e.target.value })
+                }
+                placeholder="email@contoh.com"
+              />
+            </label>
+
+            <label>
+              Budget (Rp)
               <input
                 type="number"
-                value={calculateLeadScore(form)}
-                readOnly
+                min="0"
+                value={form.budget}
+                onChange={e =>
+                  setForm({ ...form, budget: e.target.value })
+                }
+                placeholder="Contoh: 650000000"
               />
             </label>
-            <label>Rencana pembelian
-              <input value={form.timeline} onChange={e => setForm({...form, timeline: e.target.value})} placeholder="Contoh: 1–3 bulan"/>
+
+            <label>
+              Lokasi yang diminati
+              <input
+                value={form.location}
+                onChange={e =>
+                  setForm({ ...form, location: e.target.value })
+                }
+                placeholder="Contoh: Gunung Sindur"
+              />
             </label>
-            <label>Metode pembayaran
-              <input value={form.payment_method} onChange={e => setForm({...form, payment_method: e.target.value})} placeholder="Cash, KPR, cash bertahap"/>
+
+            <label>
+              Jenis properti
+              <input
+                value={form.property_type}
+                onChange={e =>
+                  setForm({ ...form, property_type: e.target.value })
+                }
+                placeholder="Rumah, tanah, ruko..."
+              />
             </label>
-            <label>Pengambil keputusan
-              <input value={form.decision_maker} onChange={e => setForm({...form, decision_maker: e.target.value})} placeholder="Pembeli sendiri, pasangan..."/>
+
+            <label>
+              Status pipeline
+              <select
+                value={form.status}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    status: e.target.value as Status,
+                  })
+                }
+              >
+                {statuses.map(status => (
+                  <option key={status.value} value={status.value}>
+                    {status.label}
+                  </option>
+                ))}
+              </select>
             </label>
-            <label>Buying intent
-              <textarea value={form.buying_intent} onChange={e => setForm({...form, buying_intent: e.target.value})} placeholder="Kebutuhan dan alasan membeli"/>
+
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 12,
+                background: 'rgba(128,128,128,0.10)',
+                margin: '8px 0',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <small>Lead Score Otomatis</small>
+                  <div
+                    style={{
+                      fontSize: 28,
+                      fontWeight: 800,
+                      marginTop: 4,
+                    }}
+                  >
+                    {previewScore}
+                    <span style={{ fontSize: 14, fontWeight: 400 }}>
+                      /100
+                    </span>
+                  </div>
+                </div>
+
+                <span
+                  className={`crm-temperature ${previewTemperature}`}
+                >
+                  {previewTemperature.toUpperCase()}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  height: 7,
+                  background: 'rgba(128,128,128,0.2)',
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                  marginTop: 12,
+                }}
+              >
+                <div
+                  style={{
+                    width: `${previewScore}%`,
+                    height: '100%',
+                    background:
+                      previewTemperature === 'hot'
+                        ? '#16a34a'
+                        : previewTemperature === 'warm'
+                          ? '#d97706'
+                          : '#64748b',
+                    borderRadius: 10,
+                    transition: 'width 0.2s ease',
+                  }}
+                />
+              </div>
+
+              <small style={{ display: 'block', marginTop: 9 }}>
+                Skor dihitung berdasarkan kelengkapan informasi dan
+                kesiapan pembelian.
+              </small>
+            </div>
+
+            <label>
+              Rencana pembelian
+              <input
+                value={form.timeline}
+                onChange={e =>
+                  setForm({ ...form, timeline: e.target.value })
+                }
+                placeholder="Contoh: 1–3 bulan"
+              />
             </label>
-            <label>Sumber prospek
-              <input value={form.source} onChange={e => setForm({...form, source: e.target.value})}/>
+
+            <label>
+              Metode pembayaran
+              <input
+                value={form.payment_method}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    payment_method: e.target.value,
+                  })
+                }
+                placeholder="Cash, KPR, cash bertahap"
+              />
             </label>
-            <label>Jadwal follow-up
-              <input type="datetime-local" value={form.next_follow_up} onChange={e => setForm({...form, next_follow_up: e.target.value})}/>
+
+            <label>
+              Pengambil keputusan
+              <input
+                value={form.decision_maker}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    decision_maker: e.target.value,
+                  })
+                }
+                placeholder="Pembeli sendiri, pasangan..."
+              />
             </label>
-            <label>Catatan
-              <textarea value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Catatan tambahan..."/>
+
+            <label>
+              Buying intent
+              <textarea
+                value={form.buying_intent}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    buying_intent: e.target.value,
+                  })
+                }
+                placeholder="Kebutuhan dan alasan membeli"
+              />
+            </label>
+
+            <label>
+              Sumber prospek
+              <input
+                value={form.source}
+                onChange={e =>
+                  setForm({ ...form, source: e.target.value })
+                }
+              />
+            </label>
+
+            <label>
+              Jadwal follow-up
+              <input
+                type="datetime-local"
+                value={form.next_follow_up}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    next_follow_up: e.target.value,
+                  })
+                }
+              />
+            </label>
+
+            <label>
+              Catatan
+              <textarea
+                value={form.notes}
+                onChange={e =>
+                  setForm({ ...form, notes: e.target.value })
+                }
+                placeholder="Catatan tambahan..."
+              />
             </label>
 
             <div className="crm-modal-actions">
-              <button type="button" className="crm-secondary" onClick={() => setShowForm(false)}>Batal</button>
-              <button type="submit" className="crm-primary" disabled={saving}>
-                {saving ? <LoaderCircle className="crm-spin"/> : <Save size={17}/>}
+              <button
+                type="button"
+                className="crm-secondary"
+                onClick={() => setShowForm(false)}
+              >
+                Batal
+              </button>
+
+              <button
+                type="submit"
+                className="crm-primary"
+                disabled={saving}
+              >
+                {saving ? (
+                  <LoaderCircle className="crm-spin" />
+                ) : (
+                  <Save size={17} />
+                )}
                 {saving ? 'Menyimpan...' : 'Simpan Prospek'}
               </button>
             </div>
@@ -533,59 +905,141 @@ const payload = {
       )}
 
       {selected && (
-        <div className="crm-modal-backdrop" onClick={() => setSelected(null)}>
-          <section className="crm-modal crm-detail" onClick={e => e.stopPropagation()}>
+        <div
+          className="crm-modal-backdrop"
+          onClick={() => setSelected(null)}
+        >
+          <section
+            className="crm-modal crm-detail"
+            onClick={e => e.stopPropagation()}
+          >
             <div className="crm-modal-heading">
-              <div><h2>{selected.name}</h2><p>Detail prospek dan riwayat komunikasi</p></div>
-              <button onClick={() => setSelected(null)}><X/></button>
-            </div>
-            <div className="crm-detail-grid">
-<div>
-  <small>WhatsApp</small>
-  {selected.phone && getWhatsAppUrl(selected.phone) ? (
-    <a
-      href={getWhatsAppUrl(selected.phone)!}
-      target="_blank"
-      rel="noopener noreferrer"
-      style={{
-        display: 'block',
-        color: '#16a34a',
-        fontWeight: 700,
-        textDecoration: 'none',
-      }}
-    >
-      <Phone size={14} style={{ display: 'inline', marginRight: 5 }} />
-      {selected.phone}
-    </a>
-  ) : (
-    <strong>{selected.phone || '-'}</strong>
-  )}
-</div>
-              <div><small>Budget</small><strong>{money(selected.budget)}</strong></div>
-              <div><small>Lokasi</small><strong>{selected.location || '-'}</strong></div>
-              <div><small>Jenis properti</small><strong>{selected.property_type || '-'}</strong></div>
-              <div><small>Status</small><strong>{statusLabel(selected.status)}</strong></div>
-              <div><small>Skor</small><strong>{selected.score}/100</strong></div>
+              <div>
+                <h2>{selected.name}</h2>
+                <p>Detail prospek dan riwayat komunikasi</p>
+              </div>
+
+              <button onClick={() => setSelected(null)}>
+                <X />
+              </button>
             </div>
 
-            <button className="crm-primary crm-edit-detail" onClick={() => { setSelected(null); openEditForm(selected) }}>
-              <Pencil size={16}/> Edit prospek
+            <div className="crm-detail-grid">
+              <div>
+                <small>WhatsApp</small>
+                {getWhatsAppUrl(selected.phone) ? (
+                  <a
+                    href={getWhatsAppUrl(selected.phone)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'block',
+                      color: '#16a34a',
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <Phone
+                      size={14}
+                      style={{
+                        display: 'inline',
+                        marginRight: 5,
+                      }}
+                    />
+                    {selected.phone}
+                  </a>
+                ) : (
+                  <strong>{selected.phone || '-'}</strong>
+                )}
+              </div>
+
+              <div>
+                <small>Budget</small>
+                <strong>{money(selected.budget)}</strong>
+              </div>
+
+              <div>
+                <small>Lokasi</small>
+                <strong>{selected.location || '-'}</strong>
+              </div>
+
+              <div>
+                <small>Jenis properti</small>
+                <strong>{selected.property_type || '-'}</strong>
+              </div>
+
+              <div>
+                <small>Status</small>
+                <strong>{statusLabel(selected.status)}</strong>
+              </div>
+
+              <div>
+                <small>Skor</small>
+                <strong>
+                  {selected.score}/100 ·{' '}
+                  {getTemperature(selected.score).toUpperCase()}
+                </strong>
+              </div>
+            </div>
+
+            <button
+              className="crm-primary crm-edit-detail"
+              onClick={() => {
+                setSelected(null)
+                openEditForm(selected)
+              }}
+            >
+              <Pencil size={16} /> Edit prospek
             </button>
 
             <div className="crm-conversations">
-              <h3><MessageSquare size={17}/> Riwayat komunikasi</h3>
-              {conversations.length === 0
-                ? <p className="crm-muted">Belum ada riwayat komunikasi.</p>
-                : conversations.map(c => (
-                  <div className="crm-message" key={c.id}>
-                    <small>{c.direction === 'outbound' ? 'Pesan keluar' : 'Pesan masuk'} · {new Date(c.created_at).toLocaleString('id-ID')}</small>
-                    <p>{c.message}</p>
+              <h3>
+                <MessageSquare size={17} /> Riwayat komunikasi
+              </h3>
+
+              {conversations.length === 0 ? (
+                <p className="crm-muted">
+                  Belum ada riwayat komunikasi.
+                </p>
+              ) : (
+                conversations.map(conversation => (
+                  <div
+                    className="crm-message"
+                    key={conversation.id}
+                  >
+                    <small>
+                      {conversation.direction === 'outbound'
+                        ? 'Pesan keluar'
+                        : 'Pesan masuk'}{' '}
+                      ·{' '}
+                      {new Date(
+                        conversation.created_at,
+                      ).toLocaleString('id-ID')}
+                    </small>
+
+                    <p>{conversation.message}</p>
                   </div>
-                ))}
-              <form onSubmit={addConversation} className="crm-message-form">
-                <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="Catat komunikasi atau follow-up..." required/>
-                <button className="crm-primary" disabled={savingMessage}>
-                  {savingMessage ? 'Menyimpan...' : 'Simpan catatan'}
+                ))
+              )}
+
+              <form
+                onSubmit={addConversation}
+                className="crm-message-form"
+              >
+                <textarea
+                  value={message}
+                  onChange={e => setMessage(e.target.value)}
+                  placeholder="Catat komunikasi atau follow-up..."
+                  required
+                />
+
+                <button
+                  className="crm-primary"
+                  disabled={savingMessage}
+                >
+                  {savingMessage
+                    ? 'Menyimpan...'
+                    : 'Simpan catatan'}
                 </button>
               </form>
             </div>
