@@ -128,9 +128,15 @@ export default function App() {
         <div>
           <div
             style={{
-              padding: '12px 18px',
+              paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+              paddingBottom: '12px',
+              paddingLeft: '18px',
+              paddingRight: '18px',
               background: '#ffffff',
               borderBottom: '1px solid #e9edf2',
+              position: 'sticky',
+              top: 0,
+              zIndex: 100,
             }}
           >
             <button
