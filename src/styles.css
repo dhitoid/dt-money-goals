@@ -342,3 +342,8 @@ button, .primary-btn, .soft-btn, .icon-btn { touch-action: manipulation; }
 .cc-footer { margin-top: 35px; padding-top: 18px; border-top: 1px solid #e8ebf0; color: #a0a7b2; font-size: 9px; letter-spacing: 1px; text-align: center; }
 @media (max-width: 700px) { .cc-header { height: 66px; padding: 0 17px; } .cc-content { width: auto; padding: 22px 15px 35px; } .cc-welcome { padding: 23px 20px; border-radius: 17px; } .cc-welcome h1 { font-size: 24px; } .cc-stats { grid-template-columns: 1fr; gap: 10px; } .cc-stat { padding: 16px; } .cc-stat > strong { font-size: 21px; } .cc-modules { grid-template-columns: 1fr; gap: 9px; } .cc-module { min-height: 78px; padding: 13px; } .cc-bottom-grid { grid-template-columns: 1fr; gap: 12px; } .cc-section-heading h2 { font-size: 15px; } .cc-section-heading p { max-width: 220px; line-height: 1.5; } .cc-user span { display: none; } .cc-brand strong { font-size: 11px; } .cc-brand span { font-size: 8px; } }
 @media (prefers-reduced-motion: no-preference) { .cc-page { animation: ccFadeIn .3s ease; } @keyframes ccFadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } } }
+/* iPhone Safe Area Fix */
+.cc-page { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); min-height: 100vh; min-height: 100dvh; }
+.cc-header { top: 0; padding-top: 4px; min-height: 76px; }
+.cc-content { padding-top: 30px; }
+@media (max-width: 700px) { .cc-header { min-height: 66px; padding-top: 4px; } .cc-content { padding-top: 22px; padding-bottom: 40px; } .cc-module { min-height: 82px; } .cc-link, .cc-panel-link, .cc-module { -webkit-tap-highlight-color: transparent; touch-action: manipulation; } }
