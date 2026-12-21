@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -87,6 +86,62 @@ const money = (value: number | null) =>
 
 const statusLabel = (status: Status) =>
   statuses.find(item => item.value === status)?.label || status
+
+function calculateLeadScore(lead: {
+  budget: string | number | null
+  location: string | null
+  property_type: string | null
+  timeline: string | null
+  payment_method: string | null
+  decision_maker: string | null
+  buying_intent: string | null
+}) {
+  let score = 0
+
+  if (Number(lead.budget) > 0) score += 20
+  if (lead.location?.trim()) score += 10
+  if (lead.property_type?.trim()) score += 10
+
+  const timeline = (lead.timeline || '').toLowerCase()
+
+  if (/segera|0.?3 bulan|1.?3 bulan|1 bulan|2 bulan|3 bulan/.test(timeline)) {
+    score += 20
+  } else if (/3.?6 bulan|6 bulan/.test(timeline)) {
+    score += 15
+  } else if (/6.?12 bulan|12 bulan|1 tahun/.test(timeline)) {
+    score += 10
+  } else if (timeline.trim()) {
+    score += 5
+  }
+
+  if (lead.payment_method?.trim()) score += 15
+  if (lead.decision_maker?.trim()) score += 10
+  if (lead.buying_intent?.trim()) score += 15
+
+  return Math.min(score, 100)
+}
+
+function getTemperature(score: number): 'cold' | 'warm' | 'hot' {
+  if (score >= 70) return 'hot'
+  if (score >= 40) return 'warm'
+  return 'cold'
+}
+
+function getWhatsAppUrl(phone: string | null) {
+  if (!phone) return null
+
+  let number = phone.replace(/\D/g, '')
+
+  if (number.startsWith('0')) {
+    number = '62' + number.slice(1)
+  } else if (number.startsWith('8')) {
+    number = '62' + number
+  }
+
+  if (number.length < 9 || number.length > 15) return null
+
+  return `https://wa.me/${number}`
+}
 
 export default function PropertyCRM({
   user,
@@ -188,27 +243,29 @@ export default function PropertyCRM({
     setSaving(true)
     setError('')
 
-    const payload = {
-      owner_id: user.id,
-      name: form.name.trim(),
-      phone: form.phone.trim() || null,
-      email: form.email.trim() || null,
-      temperature: form.temperature,
-      status: form.status,
-      score: Number(form.score),
-      budget: form.budget ? Number(form.budget) : null,
-      location: form.location.trim() || null,
-      property_type: form.property_type.trim() || null,
-      timeline: form.timeline.trim() || null,
-      payment_method: form.payment_method.trim() || null,
-      decision_maker: form.decision_maker.trim() || null,
-      buying_intent: form.buying_intent.trim() || null,
-      source: form.source.trim() || 'Lainnya',
-      notes: form.notes.trim() || null,
-      next_follow_up: form.next_follow_up
-        ? new Date(form.next_follow_up).toISOString()
-        : null,
-    }
+const score = calculateLeadScore(form)
+
+const payload = {
+  owner_id: user.id,
+  name: form.name.trim(),
+  phone: form.phone.trim() || null,
+  email: form.email.trim() || null,
+  temperature: getTemperature(score),
+  status: form.status,
+  score,
+  budget: form.budget ? Number(form.budget) : null,
+  location: form.location.trim() || null,
+  property_type: form.property_type.trim() || null,
+  timeline: form.timeline.trim() || null,
+  payment_method: form.payment_method.trim() || null,
+  decision_maker: form.decision_maker.trim() || null,
+  buying_intent: form.buying_intent.trim() || null,
+  source: form.source.trim() || 'Lainnya',
+  notes: form.notes.trim() || null,
+  next_follow_up: form.next_follow_up
+    ? new Date(form.next_follow_up).toISOString()
+    : null,
+}
 
     const result = editing
       ? await supabase
@@ -363,7 +420,6 @@ export default function PropertyCRM({
               <div className="crm-lead-avatar">{lead.name.slice(0, 1).toUpperCase()}</div>
               <div className="crm-lead-copy">
                 <strong>{lead.name}</strong>
-                <span>{lead.phone || 'Nomor belum tersedia'}</span>
                 <small><MapPin size={13} /> {lead.location || 'Lokasi belum ditentukan'}</small>
               </div>
               <div className="crm-lead-meta">
@@ -373,9 +429,23 @@ export default function PropertyCRM({
               </div>
               <ChevronDown className="crm-card-chevron" size={17} />
             </button>
-            <div className="crm-lead-bottom">
-              <span>{money(lead.budget)}</span>
-              <div>
+              <div className="crm-lead-bottom">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <span>{money(lead.budget)}</span>
+              
+                  {lead.phone && getWhatsAppUrl(lead.phone) && (
+                    <a
+                      href={getWhatsAppUrl(lead.phone)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={e => e.stopPropagation()}
+                      style={{ color: '#16a34a', fontWeight: 600, fontSize: 13 }}
+                    >
+                      <Phone size={13} style={{ display: 'inline', marginRight: 5 }} />
+                      {lead.phone} · Buka WhatsApp
+                    </a>
+                  )}
+                </div>
                 <button onClick={() => openEditForm(lead)} aria-label="Edit"><Pencil size={16}/></button>
                 <button onClick={() => void deleteLead(lead)} aria-label="Hapus"><Trash2 size={16}/></button>
               </div>
@@ -415,15 +485,19 @@ export default function PropertyCRM({
                 {statuses.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
             </label>
-            <label>Temperatur prospek
-              <select value={form.temperature} onChange={e => setForm({...form, temperature: e.target.value as 'cold' | 'warm' | 'hot'})}>
-                <option value="cold">Cold</option>
-                <option value="warm">Warm</option>
-                <option value="hot">Hot</option>
-              </select>
+            <label>Temperatur prospek (otomatis)
+              <input
+                value={getTemperature(calculateLeadScore(form)).toUpperCase()}
+                readOnly
+              />
             </label>
-            <label>Skor prospek (0–100)
-              <input type="number" min="0" max="100" value={form.score} onChange={e => setForm({...form, score: Number(e.target.value)})}/>
+            
+            <label>Skor prospek (otomatis)
+              <input
+                type="number"
+                value={calculateLeadScore(form)}
+                readOnly
+              />
             </label>
             <label>Rencana pembelian
               <input value={form.timeline} onChange={e => setForm({...form, timeline: e.target.value})} placeholder="Contoh: 1–3 bulan"/>
@@ -466,7 +540,27 @@ export default function PropertyCRM({
               <button onClick={() => setSelected(null)}><X/></button>
             </div>
             <div className="crm-detail-grid">
-              <div><small>WhatsApp</small><strong>{selected.phone || '-'}</strong></div>
+<div>
+  <small>WhatsApp</small>
+  {selected.phone && getWhatsAppUrl(selected.phone) ? (
+    <a
+      href={getWhatsAppUrl(selected.phone)!}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{
+        display: 'block',
+        color: '#16a34a',
+        fontWeight: 700,
+        textDecoration: 'none',
+      }}
+    >
+      <Phone size={14} style={{ display: 'inline', marginRight: 5 }} />
+      {selected.phone}
+    </a>
+  ) : (
+    <strong>{selected.phone || '-'}</strong>
+  )}
+</div>
               <div><small>Budget</small><strong>{money(selected.budget)}</strong></div>
               <div><small>Lokasi</small><strong>{selected.location || '-'}</strong></div>
               <div><small>Jenis properti</small><strong>{selected.property_type || '-'}</strong></div>
