@@ -69,3 +69,57 @@ self.addEventListener('fetch', event => {
       })
   )
 })
+
+// Menerima Push Notification
+self.addEventListener('push', event => {
+  let data = {}
+
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = {
+      title: 'DT COMMAND CENTER',
+      body: event.data?.text() || 'Ada pengingat follow-up.',
+    }
+  }
+
+  const title = data.title || 'DT COMMAND CENTER'
+
+  const options = {
+    body: data.body || 'Waktunya follow-up prospek.',
+    icon: '/icons/pwa-512x512.png',
+    badge: '/icons/pwa-512x512.png',
+    tag: data.tag || 'dt-followup',
+    data: {
+      url: data.url || '/',
+      leadId: data.leadId || null,
+    },
+    renotify: false,
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(title, options)
+  )
+})
+
+// Membuka aplikasi saat notifikasi ditekan
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+
+  const url = event.notification.data?.url || '/'
+
+  event.waitUntil(
+    self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    }).then(clients => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          return client.focus().then(() => client.navigate(url))
+        }
+      }
+
+      return self.clients.openWindow(url)
+    })
+  )
+})
