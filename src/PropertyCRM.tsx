@@ -317,7 +317,7 @@ async function enablePushNotifications() {
     }
 
     if (
-      VAPID_PUBLIC_KEY === 'MASUKKAN_VAPID_PUBLIC_KEY_DI_SINI'
+      VAPID_PUBLIC_KEY === 'BI6WAjpyawaGRWWuS51wpuqeEzkkQQcU52OkrUJaFCXSR9x2Lx_XqkURwOWPuIbGXVVtBxiWyFhx6Ru4-BEOgTQ'
     ) {
       throw new Error('VAPID Public Key belum dimasukkan.')
     }
