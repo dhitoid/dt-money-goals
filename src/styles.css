@@ -472,3 +472,48 @@ button, .primary-btn, .soft-btn, .icon-btn { touch-action: manipulation; }
 .crm-spin { animation: crm-spin 1s linear infinite; }
 @keyframes crm-spin { to { transform: rotate(360deg); } }
 @media (max-width: 700px) { .crm-page { padding: 17px 13px; padding-top: calc(17px + env(safe-area-inset-top, 0px)); padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px)); } .crm-header { gap: 9px; margin-bottom: 18px; } .crm-header h1 { font-size: 21px; } .crm-header p { font-size: 10px; line-height: 1.5; } .crm-back { padding: 9px; font-size: 10px; } .crm-stats { gap: 7px; } .crm-stats article { padding: 11px 9px; gap: 6px; } .crm-stats article span { font-size: 9px; } .crm-stats article strong { font-size: 17px; } .crm-toolbar { flex-direction: column; } .crm-toolbar .crm-primary { min-height: 43px; } .crm-lead-list { padding: 12px; } .crm-lead-card { padding: 10px; } .crm-lead-main { gap: 7px; } .crm-lead-avatar { width: 33px; height: 33px; flex-basis: 33px; } .crm-lead-copy strong { font-size: 10px; } .crm-lead-meta { gap: 4px; } .crm-lead-meta small { font-size: 8px; } .crm-status, .crm-temperature { font-size: 7px; padding: 4px 6px; } .crm-modal { padding: 16px; border-radius: 14px; } .crm-modal input, .crm-modal select, .crm-modal textarea { font-size: 16px; } }
+/* =========================================
+   CENTRAL ACCOUNT SETTINGS
+========================================= */
+.cc-user-button { border: 0; background: transparent; color: inherit; padding: 4px; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+.cc-user-button > span { display: flex; flex-direction: column; gap: 3px; }
+.cc-user-button > span strong { font-size: 11px; font-weight: 800; }
+.cc-user-button > span small { color: #929baa; font-size: 9px; }
+.cc-user-button:active { opacity: .7; }
+.cc-account-backdrop { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); background: rgba(15, 23, 42, .55); backdrop-filter: blur(5px); }
+.cc-account-modal { width: 100%; max-width: 510px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 23px; border: 1px solid #e8ebf0; border-radius: 20px; background: #fff; color: #202634; box-shadow: 0 24px 80px rgba(15, 23, 42, .25); }
+.cc-account-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; margin-bottom: 20px; }
+.cc-account-heading h2 { margin: 6px 0; font-size: 19px; font-weight: 800; }
+.cc-account-heading p { margin: 0; color: #929baa; font-size: 11px; line-height: 1.6; }
+.cc-account-identity { display: flex; align-items: center; gap: 12px; padding: 15px; margin-bottom: 20px; border: 1px solid #edf0f4; border-radius: 14px; background: #f9fafc; }
+.cc-account-avatar { display: grid; place-items: center; width: 49px; height: 49px; flex: 0 0 49px; border-radius: 15px; background: #172554; color: #fff; font-size: 20px; font-weight: 800; }
+.cc-account-identity-copy { flex: 1; min-width: 0; }
+.cc-account-identity-copy strong, .cc-account-identity-copy span, .cc-account-identity-copy small { display: block; overflow-wrap: anywhere; }
+.cc-account-identity-copy strong { font-size: 13px; }
+.cc-account-identity-copy span { margin-top: 3px; color: #a17b35; font-size: 10px; font-weight: 700; }
+.cc-account-identity-copy small { margin-top: 4px; color: #929baa; font-size: 10px; }
+.cc-account-active { display: inline-flex; align-items: center; gap: 4px; color: #15803d; font-size: 9px; font-weight: 800; }
+.cc-account-section { display: grid; gap: 13px; padding: 18px 0; border-top: 1px solid #edf0f4; }
+.cc-account-section-title { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 3px; color: #98712c; }
+.cc-account-section-title > div { display: grid; gap: 4px; color: #202634; }
+.cc-account-section-title strong { font-size: 12px; }
+.cc-account-section-title span { color: #929baa; font-size: 10px; line-height: 1.5; }
+.cc-account-section label { display: grid; gap: 7px; color: #59647a; font-size: 10px; font-weight: 700; }
+.cc-account-section input { width: 100%; min-width: 0; box-sizing: border-box; padding: 12px; border: 1px solid #e4e7ee; border-radius: 10px; outline: none; background: #fff; color: #202634; font: 13px Inter, system-ui, sans-serif; }
+.cc-account-section input:focus { border-color: #b89a58; box-shadow: 0 0 0 3px #b89a5818; }
+.cc-account-username-input { display: flex; align-items: center; gap: 8px; padding-left: 12px; border: 1px solid #e4e7ee; border-radius: 10px; color: #a17b35; }
+.cc-account-username-input input { border: 0; box-shadow: none; }
+.cc-account-username-input:focus-within { border-color: #b89a58; box-shadow: 0 0 0 3px #b89a5818; }
+.cc-account-readonly { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid #edf0f4; border-radius: 10px; background: #f8fafc; color: #64748b; font-size: 11px; }
+.cc-account-readonly span { flex: 1; overflow-wrap: anywhere; }
+.cc-account-readonly small { color: #a0a7b2; font-size: 9px; }
+.cc-account-primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #172554; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+.cc-account-primary:disabled { opacity: .6; cursor: wait; }
+.cc-account-error, .cc-account-success { margin: 0; padding: 10px 12px; border-radius: 9px; font-size: 11px; line-height: 1.5; }
+.cc-account-error { background: #fff0ed; color: #b94e3d; }
+.cc-account-success { background: #e9f7ef; color: #15803d; }
+.cc-account-footer { display: grid; gap: 13px; padding-top: 17px; border-top: 1px solid #edf0f4; }
+.cc-account-footer-copy { display: flex; align-items: center; gap: 8px; color: #929baa; font-size: 10px; }
+.cc-account-logout { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fff5f5; color: #b91c1c; font-size: 11px; font-weight: 800; cursor: pointer; }
+.cc-account-logout:disabled { opacity: .6; }
+@media (max-width: 640px) { .cc-user-button > span { display: none; } .cc-account-modal { padding: 17px; border-radius: 16px; } .cc-account-heading h2 { font-size: 17px; } .cc-account-identity { padding: 12px; } .cc-account-active { font-size: 8px; } .cc-account-section input { font-size: 16px; } }
