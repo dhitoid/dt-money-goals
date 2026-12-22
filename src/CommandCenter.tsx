@@ -425,7 +425,17 @@ export default function CommandCenter({
     })
   }, [goals, previousExpense, summary, loading])
 
-  const fullName =   user.user_metadata?.full_name?.trim() || ''  const username =   user.user_metadata?.username?.trim() ||   user.email?.split('@')[0] ||   'Pengguna'  const displayName = fullName || username
+const fullName =
+  typeof user.user_metadata?.full_name === 'string'
+    ? user.user_metadata.full_name.trim()
+    : ''
+
+const username =
+  typeof user.user_metadata?.username === 'string'
+    ? user.user_metadata.username.trim()
+    : user.email?.split('@')[0] || 'Pengguna'
+
+const displayName = fullName || username
 
   const signalConfig = {
     checking: {
@@ -529,13 +539,13 @@ export default function CommandCenter({
             <div className="cc-avatar">
               {displayName.charAt(0).toUpperCase()}
             </div>
-          
+
             <span>
               <strong>{displayName}</strong>
               <small>@{username}</small>
             </span>
           </button>
-</div>
+        </div>
       </header>
 
       {showAccountSettings && (
