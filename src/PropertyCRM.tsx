@@ -17,6 +17,8 @@ import {
   LoaderCircle,
   ChevronDown,
   Bell,
+  Columns3,
+  List,
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -224,6 +226,7 @@ export default function PropertyCRM({
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Lead | null>(null)
   const [form, setForm] = useState<LeadForm>(emptyForm)
@@ -433,6 +436,50 @@ async function enablePushNotifications() {
     setSaving(false)
   }
 
+async function updateLeadStatus(lead: Lead, newStatus: Status) {
+  if (lead.status === newStatus) return
+
+  const previousStatus = lead.status
+
+  setLeads(current =>
+    current.map(item =>
+      item.id === lead.id
+        ? { ...item, status: newStatus }
+        : item
+    )
+  )
+
+  setSelected(current =>
+    current?.id === lead.id
+      ? { ...current, status: newStatus }
+      : current
+  )
+
+  const { error } = await supabase
+    .from('crm_leads')
+    .update({ status: newStatus })
+    .eq('id', lead.id)
+    .eq('owner_id', user.id)
+
+  if (error) {
+    setLeads(current =>
+      current.map(item =>
+        item.id === lead.id
+          ? { ...item, status: previousStatus }
+          : item
+      )
+    )
+
+    setSelected(current =>
+      current?.id === lead.id
+        ? { ...current, status: previousStatus }
+        : current
+    )
+
+    setError(`Status gagal diperbarui: ${error.message}`)
+  }
+}
+
   async function deleteLead(lead: Lead) {
     if (
       !window.confirm(
@@ -622,17 +669,175 @@ async function enablePushNotifications() {
       </div>
 
       <section className="crm-lead-list">
-        <div className="crm-list-heading">
-          <div>
-            <h2>Daftar Prospek</h2>
-            <p>{filtered.length} prospek ditemukan</p>
-          </div>
-        </div>
+<div className="crm-list-heading">
+  <div>
+    <h2>Pipeline Prospek</h2>
+    <p>{filtered.length} prospek ditemukan</p>
+  </div>
+
+  <div className="crm-view-switch">
+    <button
+      type="button"
+      className={viewMode === 'list' ? 'active' : ''}
+      onClick={() => setViewMode('list')}
+      aria-label="Tampilan daftar"
+    >
+      <List size={16} />
+      <span>List</span>
+    </button>
+
+    <button
+      type="button"
+      className={viewMode === 'kanban' ? 'active' : ''}
+      onClick={() => {
+        setFilter('all')
+        setViewMode('kanban')
+      }}
+      aria-label="Tampilan kanban"
+    >
+      <Columns3 size={16} />
+      <span>Kanban</span>
+    </button>
+  </div>
+</div>
+
 
         {loading ? (
           <div className="crm-empty">
             <LoaderCircle className="crm-spin" />
             Memuat data...
+          </div>
+        ) : viewMode === 'kanban' ? (
+          <div className="crm-kanban">
+            {statuses.map(status => {
+              const columnLeads = leads.filter(lead => {
+                const term = search.toLowerCase()
+
+                return (
+                  lead.status === status.value &&
+                  (
+                    lead.name.toLowerCase().includes(term) ||
+                    (lead.phone || '').toLowerCase().includes(term) ||
+                    (lead.location || '').toLowerCase().includes(term)
+                  )
+                )
+              })
+
+              return (
+                <section
+                  className={`crm-kanban-column ${status.value}`}
+                  key={status.value}
+                >
+                  <div className="crm-kanban-heading">
+                    <div>
+                      <span
+                        className={`crm-kanban-dot ${status.value}`}
+                      />
+                      <strong>{status.label}</strong>
+                    </div>
+
+                    <span className="crm-kanban-count">
+                      {columnLeads.length}
+                    </span>
+                  </div>
+
+                  <div className="crm-kanban-cards">
+                    {columnLeads.length === 0 ? (
+                      <div className="crm-kanban-empty">
+                        Belum ada prospek
+                      </div>
+                    ) : (
+                      columnLeads.map(lead => (
+                        <article
+                          className="crm-kanban-card"
+                          key={lead.id}
+                        >
+                          <button
+                            type="button"
+                            className="crm-kanban-card-main"
+                            onClick={() => void openDetails(lead)}
+                          >
+                            <div className="crm-kanban-card-top">
+                              <div className="crm-lead-avatar">
+                                {lead.name.slice(0, 1).toUpperCase()}
+                              </div>
+
+                              <span
+                                className={`crm-temperature ${lead.temperature}`}
+                              >
+                                {lead.temperature.toUpperCase()}
+                              </span>
+                            </div>
+
+                            <strong className="crm-kanban-name">
+                              {lead.name}
+                            </strong>
+
+                            <span className="crm-kanban-location">
+                              <MapPin size={12} />
+                              {lead.location || 'Lokasi belum ditentukan'}
+                            </span>
+
+                            <div className="crm-kanban-budget">
+                              <small>Budget</small>
+                              <strong>{money(lead.budget)}</strong>
+                            </div>
+
+                            <div className="crm-kanban-score">
+                              <div>
+                                <small>Lead score</small>
+                                <strong>{lead.score}/100</strong>
+                              </div>
+
+                              <div className="crm-kanban-score-track">
+                                <span
+                                  style={{
+                                    width: `${Math.min(
+                                      100,
+                                      Math.max(0, lead.score)
+                                    )}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </button>
+
+                          <div className="crm-kanban-actions">
+                            <select
+                              aria-label={`Ubah status ${lead.name}`}
+                              value={lead.status}
+                              onChange={event =>
+                                void updateLeadStatus(
+                                  lead,
+                                  event.target.value as Status
+                                )
+                              }
+                            >
+                              {statuses.map(option => (
+                                <option
+                                  key={option.value}
+                                  value={option.value}
+                                >
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(lead)}
+                              aria-label={`Edit ${lead.name}`}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </div>
+                        </article>
+                      ))
+                    )}
+                  </div>
+                </section>
+              )
+            })}
           </div>
         ) : filtered.length === 0 ? (
           <div className="crm-empty">
@@ -700,7 +905,7 @@ async function enablePushNotifications() {
                         href={whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={e => e.stopPropagation()}
+                        onClick={event => event.stopPropagation()}
                         style={{
                           color: '#16a34a',
                           fontWeight: 600,
