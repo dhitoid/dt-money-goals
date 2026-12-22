@@ -628,3 +628,44 @@ button, .primary-btn, .soft-btn, .icon-btn { touch-action: manipulation; }
 /* MOBILE */
 @media (max-width: 560px) { .crm-page { padding: 10px 10px 30px; } .crm-header { padding: 15px; border-radius: 15px; } .crm-header h1 { font-size: 24px; } .crm-header p { font-size: 11px; } .crm-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; } .crm-stats article { min-height: 112px; gap: 8px; padding: 11px 9px; border-radius: 12px; } .crm-stats article > svg { width: 29px; height: 29px; padding: 7px; } .crm-stats article span { font-size: 9px; } .crm-stats article strong { font-size: 22px; } .crm-toolbar { align-items: stretch; flex-direction: column; } .crm-search { width: auto; } .crm-toolbar > .crm-primary { width: 100%; } .crm-lead-list { padding: 11px; border-radius: 14px; } .crm-lead-card { padding: 11px; } .crm-lead-main { gap: 9px; } .crm-lead-avatar { flex-basis: 38px; width: 38px; height: 38px; font-size: 14px; } .crm-lead-copy strong { font-size: 11px; } .crm-lead-copy small { font-size: 9px; } .crm-lead-meta { gap: 4px; } .crm-status, .crm-temperature { padding: 4px 6px; font-size: 8px; } .crm-lead-meta small { font-size: 9px; } .crm-card-chevron { width: 14px; flex-shrink: 0; } .crm-lead-bottom { align-items: flex-start; } .crm-lead-bottom > div:last-child { flex-shrink: 0; } .crm-lead-bottom > div:first-child { min-width: 0; overflow-wrap: anywhere; } .crm-modal { padding: 16px; border-radius: 15px; } .crm-modal-heading { top: -16px; margin: -16px 0 16px; } .crm-modal-heading h2 { font-size: 17px; } .crm-modal input, .crm-modal select, .crm-modal textarea, .crm-message-form textarea { font-size: 16px; } .crm-modal-actions { bottom: -16px; } .crm-modal-actions > button { flex: 1; } .crm-detail-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .crm-detail-grid > div { padding: 10px; } }
 @media (max-width: 360px) { .crm-stats article strong { font-size: 19px; } .crm-lead-main { gap: 7px; } .crm-lead-meta small { font-size: 8px; } }
+/* =========================================
+   PROPERTY CRM — KANBAN PIPELINE
+========================================= */
+.crm-view-switch { display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #e9edf3; border-radius: 11px; background: #f5f7fa; }
+.crm-view-switch button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: #8993a5; font-size: 10px; font-weight: 750; cursor: pointer; }
+.crm-view-switch button.active { background: #101a35; color: #fff; box-shadow: 0 2px 7px rgba(16,26,53,.15); }
+.crm-kanban { display: flex; align-items: flex-start; gap: 13px; padding: 2px 2px 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.crm-kanban-column { flex: 0 0 270px; width: 270px; min-width: 0; padding: 12px; border: 1px solid #e9edf3; border-radius: 15px; background: #f7f8fb; }
+.crm-kanban-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 2px 13px; }
+.crm-kanban-heading > div { display: flex; align-items: center; gap: 8px; }
+.crm-kanban-heading strong { color: #26344d; font-size: 12px; font-weight: 850; }
+.crm-kanban-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+.crm-kanban-dot.new { background: #6487d8; }
+.crm-kanban-dot.contacted { background: #3d91c5; }
+.crm-kanban-dot.qualified { background: #2b9a6a; }
+.crm-kanban-dot.survey { background: #8a69c9; }
+.crm-kanban-dot.negotiation { background: #d59a3e; }
+.crm-kanban-dot.won { background: #16a36a; }
+.crm-kanban-dot.lost { background: #d16b67; }
+.crm-kanban-count { display: grid; min-width: 25px; height: 25px; padding: 0 6px; place-items: center; border: 1px solid #e8ebf0; border-radius: 8px; background: #fff; color: #66748a; font-size: 10px; font-weight: 850; }
+.crm-kanban-cards { display: flex; flex-direction: column; gap: 10px; min-height: 100px; }
+.crm-kanban-card { padding: 13px; border: 1px solid #e8ecf2; border-radius: 12px; background: #fff; box-shadow: 0 3px 10px rgba(16,26,53,.035); transition: .2s ease; }
+.crm-kanban-card:hover { border-color: #d6c49d; box-shadow: 0 7px 18px rgba(16,26,53,.07); transform: translateY(-2px); }
+.crm-kanban-card-main { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.crm-kanban-card-top { display: flex; align-items: center; justify-content: space-between; }
+.crm-kanban-card-top .crm-lead-avatar { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; font-size: 14px; }
+.crm-kanban-name { color: #172442; font-size: 12px; font-weight: 850; overflow-wrap: anywhere; }
+.crm-kanban-location { display: flex; align-items: center; gap: 5px; color: #8a95a6; font-size: 10px; overflow-wrap: anywhere; }
+.crm-kanban-budget { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 9px; background: #f7f8fb; }
+.crm-kanban-budget small, .crm-kanban-score small { color: #929bad; font-size: 9px; }
+.crm-kanban-budget strong { color: #172442; font-size: 12px; font-weight: 850; overflow-wrap: anywhere; }
+.crm-kanban-score { display: flex; flex-direction: column; gap: 7px; }
+.crm-kanban-score > div:first-child { display: flex; align-items: center; justify-content: space-between; }
+.crm-kanban-score > div:first-child strong { color: #9a783e; font-size: 10px; }
+.crm-kanban-score-track { height: 5px; overflow: hidden; border-radius: 10px; background: #edf0f4; }
+.crm-kanban-score-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b18b48, #d9bb7d); }
+.crm-kanban-actions { display: flex; align-items: center; gap: 7px; padding-top: 10px; margin-top: 11px; border-top: 1px solid #f0f2f5; }
+.crm-kanban-actions select { flex: 1; min-width: 0; height: 34px; padding: 0 7px; border: 1px solid #e8ecf2; border-radius: 8px; outline: none; background: #fafbfd; color: #526078; font-size: 10px; font-weight: 700; }
+.crm-kanban-actions button { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border: 1px solid #e8ecf2; border-radius: 8px; background: #fff; color: #718096; cursor: pointer; }
+.crm-kanban-empty { padding: 25px 10px; border: 1px dashed #dce2ea; border-radius: 10px; color: #a1aaba; font-size: 10px; text-align: center; }
+@media (max-width: 560px) { .crm-list-heading { align-items: flex-start; gap: 8px; } .crm-view-switch button { min-height: 32px; padding: 0 8px; font-size: 9px; } .crm-kanban { margin-right: -11px; padding-right: 11px; } .crm-kanban-column { flex-basis: 255px; width: 255px; } }
