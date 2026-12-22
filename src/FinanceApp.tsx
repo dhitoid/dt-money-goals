@@ -36,7 +36,6 @@ import {
   Trash2,
   AlertTriangle,
   Pencil,
-  LogOut,
   Bell,
   CheckCheck,
   Wifi,
@@ -1165,34 +1164,6 @@ export default function FinanceApp({ user }: { user: User }) {
     window.setTimeout(() => {
       URL.revokeObjectURL(url)
     }, 1000)
-  }
-
-  // =========================================
-  // LOGOUT
-  // =========================================
-
-  async function handleLogout() {
-    if (loggingOut) return
-
-    const confirmed = window.confirm(
-      'Apakah kamu yakin ingin keluar dari akun DT COMMAND CENTER?'
-    )
-
-    if (!confirmed) return
-
-    setLoggingOut(true)
-
-    try {
-      const { error } = await supabase.auth.signOut()
-
-      if (error) throw error
-    } catch (error) {
-      console.error('Gagal logout:', error)
-      window.alert(
-        'Gagal keluar dari akun. Silakan coba lagi.'
-      )
-      setLoggingOut(false)
-    }
   }
 
   // =========================================
