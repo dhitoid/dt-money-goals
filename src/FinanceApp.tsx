@@ -1073,7 +1073,7 @@ export default function FinanceApp({ user }: { user: User }) {
 
   function exportData() {
     const data = {
-      application: 'DT MONEY GOALS',
+      application: 'DT COMMAND CENTER',
       exportedAt: new Date().toISOString(),
       account: user.email,
       transactions,
@@ -1175,7 +1175,7 @@ export default function FinanceApp({ user }: { user: User }) {
     if (loggingOut) return
 
     const confirmed = window.confirm(
-      'Apakah kamu yakin ingin keluar dari akun DT Money Goals?'
+      'Apakah kamu yakin ingin keluar dari akun DT COMMAND CENTER?'
     )
 
     if (!confirmed) return
@@ -1228,7 +1228,7 @@ export default function FinanceApp({ user }: { user: User }) {
           }}
         >
           <div className="brand-mark">D</div>
-          <strong>DT MONEY GOALS</strong>
+          <strong>DT COMMAND CENTER</strong>
           <p>Memuat data keuangan dari cloud...</p>
         </div>
       </div>
@@ -1248,7 +1248,7 @@ export default function FinanceApp({ user }: { user: User }) {
           <div className="brand-mark">D</div>
 
           <div>
-            <strong>DT MONEY</strong>
+            <strong>DT COMMAND CENTER</strong>
             <span>GOALS</span>
           </div>
 
@@ -1320,7 +1320,7 @@ export default function FinanceApp({ user }: { user: User }) {
 
             <strong>Butuh bantuan?</strong>
             <p>
-              Kelola keuangan lebih terarah dengan DT Money Goals.
+              Kelola keuangan lebih terarah dengan DT COMMAND CENTER.
             </p>
           </div>
 
@@ -2692,7 +2692,7 @@ export default function FinanceApp({ user }: { user: User }) {
                 <div>
                   <strong>Keluar dari akun</strong>
                   <p>
-                    Keluar dari sesi akun DT Money Goals di perangkat ini.
+                    Keluar dari sesi akun DT COMMAND CENTER di perangkat ini.
                   </p>
                 </div>
 
