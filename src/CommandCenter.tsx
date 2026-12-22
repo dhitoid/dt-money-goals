@@ -535,6 +535,7 @@ export default function CommandCenter({
               <small>@{username}</small>
             </span>
           </button>
+</div>
       </header>
 
       {showAccountSettings && (
