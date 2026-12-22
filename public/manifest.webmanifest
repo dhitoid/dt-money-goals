@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "DT MONEY GOALS",
-  "short_name": "DT MONEY",
-  "description": "Smart Personal & Business Finance Management",
+  "name": "DT COMMAND CENTER",
+  "short_name": "DT MANAGEMENT",
+  "description": "Smart Personal & Business Command Management",
   "lang": "id",
   "start_url": "/",
   "scope": "/",
