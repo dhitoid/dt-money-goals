@@ -348,6 +348,47 @@ button, .primary-btn, .soft-btn, .icon-btn { touch-action: manipulation; }
 .cc-content { padding-top: 30px; }
 @media (max-width: 700px) { .cc-header { min-height: 66px; padding-top: 4px; } .cc-content { padding-top: 22px; padding-bottom: 40px; } .cc-module { min-height: 82px; } .cc-link, .cc-panel-link, .cc-module { -webkit-tap-highlight-color: transparent; touch-action: manipulation; } }
 /* =========================================
+   DT COMMAND CENTER - SMART SIGNAL ENGINE
+========================================= */
+.cc-header-right { display: flex; align-items: center; gap: 14px; }
+.cc-signal-pill { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid transparent; border-radius: 999px; padding: 9px 13px; font-size: 10px; font-weight: 800; letter-spacing: .04em; cursor: pointer; transition: .2s ease; }
+.cc-signal-pill.online, .cc-signal-status.online { color: #15803d; background: #dcfce7; border-color: #bbf7d0; }
+.cc-signal-pill.offline, .cc-signal-status.offline { color: #b91c1c; background: #fee2e2; border-color: #fecaca; }
+.cc-signal-pill.server, .cc-signal-status.server { color: #b45309; background: #fef3c7; border-color: #fde68a; }
+.cc-signal-pill.checking, .cc-signal-status.checking { color: #475569; background: #e2e8f0; border-color: #cbd5e1; }
+.cc-signal-pill.checking svg { animation: cc-signal-spin 1.5s linear infinite; }
+@keyframes cc-signal-spin { to { transform: rotate(360deg); } }
+/* Signal detail panel */
+.cc-signal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: flex-end; padding: 85px 24px 24px; background: rgba(15, 23, 42, .15); backdrop-filter: blur(3px); }
+.cc-signal-card { width: min(390px, 100%); padding: 22px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 18px; background: var(--cc-card, #fff); box-shadow: 0 20px 60px rgba(15, 23, 42, .18); }
+.cc-signal-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.cc-signal-card-heading h3 { margin: 6px 0 0; font-size: 18px; }
+.cc-icon-button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: #f1f5f9; color: #475569; cursor: pointer; }
+.cc-signal-status { display: flex; align-items: center; gap: 12px; padding: 15px; border: 1px solid transparent; border-radius: 13px; }
+.cc-signal-status div { display: flex; flex-direction: column; gap: 4px; }
+.cc-signal-status strong { font-size: 12px; }
+.cc-signal-status span { font-size: 11px; opacity: .85; }
+.cc-signal-detail { margin: 15px 0 10px; font-size: 13px; line-height: 1.6; color: #475569; }
+.cc-signal-time { display: block; color: #94a3b8; font-size: 11px; }
+.cc-signal-refresh { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 11px; background: #172554; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cc-signal-refresh:disabled { opacity: .5; cursor: not-allowed; }
+/* Smart signals */
+.cc-signal-count { padding: 7px 11px; border-radius: 8px; background: #f1f5f9; color: #475569; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.cc-smart-signals { display: grid; gap: 10px; }
+.cc-smart-signal { display: flex; align-items: flex-start; gap: 13px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 13px; background: #fff; }
+.cc-smart-signal.warning { border-color: #fed7aa; background: #fffaf5; }
+.cc-smart-signal.success { border-color: #bbf7d0; background: #f0fdf4; }
+.cc-smart-signal.info { border-color: #bfdbfe; background: #eff6ff; }
+.cc-smart-signal-icon { display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: #f1f5f9; color: #475569; }
+.cc-smart-signal.warning .cc-smart-signal-icon { background: #ffedd5; color: #c2410c; }
+.cc-smart-signal.success .cc-smart-signal-icon { background: #dcfce7; color: #15803d; }
+.cc-smart-signal.info .cc-smart-signal-icon { background: #dbeafe; color: #1d4ed8; }
+.cc-smart-signal-copy { min-width: 0; flex: 1; }
+.cc-smart-signal-copy strong { display: block; margin-bottom: 5px; font-size: 13px; color: #172554; }
+.cc-smart-signal-copy p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; }
+/* Mobile responsive */
+@media (max-width: 640px) { .cc-header-right { gap: 8px; } .cc-signal-pill { padding: 8px; } .cc-signal-pill span { display: none; } .cc-signal-overlay { padding: 75px 12px 12px; } .cc-signal-card { width: 100%; padding: 17px; } .cc-smart-signal { padding: 12px; } .cc-smart-signal-copy strong { font-size: 12px; } .cc-smart-signal-copy p { font-size: 11px; } }
+/* =========================================
    DT COMMAND CENTER - PROPERTY CRM
 ========================================= */
 .crm-page { min-height: 100vh; min-height: 100dvh; background: #f5f6fa; color: #17213b; padding: 28px; padding-top: calc(28px + env(safe-area-inset-top, 0px)); padding-bottom: calc(35px + env(safe-area-inset-bottom, 0px)); font-family: Inter, system-ui, sans-serif; }
