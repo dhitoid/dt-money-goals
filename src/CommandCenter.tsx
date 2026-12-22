@@ -500,15 +500,15 @@ if (showWebsiteManager) {
       active: true,
     },
     {
-      title: 'DT NFC ID',
-      description: 'Pantau produk dan penjualan.',
-      icon: CreditCard,
-      active: false,
-    },
-    {
       title: 'Website Manager',
       description: 'Kelola proyek dan layanan website.',
       icon: Globe,
+      active: true,
+    },
+    {
+      title: 'DT NFC ID',
+      description: 'Pantau produk dan penjualan.',
+      icon: CreditCard,
       active: false,
     },
     {
