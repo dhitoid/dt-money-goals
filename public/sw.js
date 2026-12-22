@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dt-money-goals-v2'
+const CACHE_NAME = 'dt-money-goals-v3'
 
 const APP_FILES = [
   '/',
