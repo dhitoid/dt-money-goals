@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   BriefcaseBusiness,
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
   CreditCard,
   Globe,
+  Info,
   LoaderCircle,
+  RefreshCw,
+  Server,
   Sparkles,
   Target,
   Wallet,
+  Wifi,
+  WifiOff,
+  X,
 } from 'lucide-react'
 
 import { supabase } from './lib/supabase'
@@ -39,6 +47,15 @@ type Props = {
   onOpenFinance: () => void
 }
 
+type SignalStatus = 'checking' | 'online' | 'offline' | 'server'
+
+type SmartSignal = {
+  id: string
+  type: 'warning' | 'info' | 'success'
+  title: string
+  message: string
+}
+
 const formatRupiah = (value: number) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -46,11 +63,51 @@ const formatRupiah = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value)
 
-const getMonthStart = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(
-    now.getMonth() + 1
+const getDateString = (date: Date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+const getMonthStart = (date: Date) =>
+  `${date.getFullYear()}-${String(
+    date.getMonth() + 1
   ).padStart(2, '0')}-01`
+
+const getPreviousComparableDate = (now: Date) => {
+  const previousMonth = new Date(
+    now.getFullYear(),
+    now.getMonth() - 1,
+    1
+  )
+
+  const lastDay = new Date(
+    previousMonth.getFullYear(),
+    previousMonth.getMonth() + 1,
+    0
+  ).getDate()
+
+  const day = Math.min(now.getDate(), lastDay)
+
+  return getDateString(
+    new Date(
+      previousMonth.getFullYear(),
+      previousMonth.getMonth(),
+      day
+    )
+  )
+}
+
+const getDaysUntil = (dateString: string) => {
+  const target = new Date(`${dateString.slice(0, 10)}T00:00:00Z`)
+  const todayString = getDateString(new Date())
+  const today = new Date(`${todayString}T00:00:00Z`)
+
+  return Math.round(
+    (target.getTime() - today.getTime()) / 86400000
+  )
 }
 
 export default function CommandCenter({
@@ -58,11 +115,22 @@ export default function CommandCenter({
   onOpenFinance,
 }: Props) {
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [previousExpense, setPreviousExpense] = useState(0)
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showPropertyCRM, setShowPropertyCRM] = useState(false)
 
+  const [signalStatus, setSignalStatus] =
+    useState<SignalStatus>('checking')
+  const [signalLastCheck, setSignalLastCheck] = useState<Date | null>(null)
+  const [signalDetail, setSignalDetail] = useState('')
+  const [showSignalDetails, setShowSignalDetails] = useState(false)
+  const [signalRefresh, setSignalRefresh] = useState(0)
+
+  const [showAllSignals, setShowAllSignals] = useState(false)
+
+  // Load financial data
   useEffect(() => {
     let mounted = true
 
@@ -70,28 +138,56 @@ export default function CommandCenter({
       setLoading(true)
       setError('')
 
-      const [transactionResult, goalResult] = await Promise.all([
+      const now = new Date()
+      const currentStart = getMonthStart(now)
+      const currentEnd = getDateString(now)
+
+      const previousStart = getMonthStart(
+        new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      )
+      const previousEnd = getPreviousComparableDate(now)
+
+      const [
+        transactionResult,
+        previousTransactionResult,
+        goalResult,
+      ] = await Promise.all([
         supabase
           .from('transactions')
           .select('id,title,type,amount,date,space')
           .eq('user_id', user.id)
-          .gte('date', getMonthStart())
+          .gte('date', currentStart)
+          .lte('date', currentEnd)
           .order('date', { ascending: false })
-          .limit(100),
+          .limit(1000),
+
+        supabase
+          .from('transactions')
+          .select('amount,type')
+          .eq('user_id', user.id)
+          .eq('type', 'expense')
+          .gte('date', previousStart)
+          .lte('date', previousEnd)
+          .limit(1000),
 
         supabase
           .from('goals')
           .select('id,name,target,saved,deadline')
           .eq('user_id', user.id)
           .order('created_at', { ascending: false })
-          .limit(5),
+          .limit(100),
       ])
 
       if (!mounted) return
 
-      if (transactionResult.error || goalResult.error) {
+      if (
+        transactionResult.error ||
+        previousTransactionResult.error ||
+        goalResult.error
+      ) {
         setError(
           transactionResult.error?.message ||
+          previousTransactionResult.error?.message ||
           goalResult.error?.message ||
           'Data dashboard gagal dimuat.'
         )
@@ -101,6 +197,14 @@ export default function CommandCenter({
         (transactionResult.data || []) as Transaction[]
       )
 
+      const previousTotal = (
+        previousTransactionResult.data || []
+      ).reduce(
+        (sum, item) => sum + Number(item.amount || 0),
+        0
+      )
+
+      setPreviousExpense(previousTotal)
       setGoals((goalResult.data || []) as Goal[])
       setLoading(false)
     }
@@ -111,6 +215,112 @@ export default function CommandCenter({
       mounted = false
     }
   }, [user.id])
+
+  // System signal monitor
+  useEffect(() => {
+    let mounted = true
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+
+    const checkConnection = async () => {
+      if (!mounted) return
+
+      if (!navigator.onLine) {
+        setSignalStatus('offline')
+        setSignalDetail('Perangkat tidak terhubung ke internet.')
+        setSignalLastCheck(new Date())
+        return
+      }
+
+      setSignalStatus('checking')
+      setSignalDetail('Sedang memeriksa koneksi ke Supabase...')
+
+      const controller = new AbortController()
+
+      timeoutId = setTimeout(() => {
+        controller.abort()
+      }, 10000)
+
+      try {
+        const { error: connectionError } = await supabase
+          .from('transactions')
+          .select('id')
+          .limit(1)
+          .abortSignal(controller.signal)
+
+        if (!mounted) return
+
+        if (connectionError) {
+          setSignalStatus('server')
+          setSignalDetail(
+            `Internet tersedia, tetapi Supabase mengembalikan error: ${connectionError.message}`
+          )
+        } else {
+          setSignalStatus('online')
+          setSignalDetail(
+            'Internet dan koneksi Supabase berfungsi normal.'
+          )
+        }
+      } catch (err) {
+        if (!mounted) return
+
+        if (!navigator.onLine) {
+          setSignalStatus('offline')
+          setSignalDetail('Koneksi internet terputus.')
+        } else {
+          setSignalStatus('server')
+          setSignalDetail(
+            err instanceof Error
+              ? err.message
+              : 'Tidak dapat menghubungi Supabase.'
+          )
+        }
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId)
+
+        if (mounted) {
+          setSignalLastCheck(new Date())
+        }
+      }
+    }
+
+    const handleOnline = () => void checkConnection()
+    const handleOffline = () => {
+      setSignalStatus('offline')
+      setSignalDetail('Koneksi internet terputus.')
+      setSignalLastCheck(new Date())
+    }
+    const handleFocus = () => void checkConnection()
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkConnection()
+      }
+    }
+
+    void checkConnection()
+
+    const interval = setInterval(() => {
+      void checkConnection()
+    }, 30000)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      mounted = false
+      clearInterval(interval)
+      if (timeoutId) clearTimeout(timeoutId)
+
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibility
+      )
+    }
+  }, [signalRefresh])
 
   const summary = useMemo(() => {
     const income = transactions
@@ -128,15 +338,130 @@ export default function CommandCenter({
     }
   }, [transactions])
 
+  // Smart financial signal engine
+  const smartSignals = useMemo<SmartSignal[]>(() => {
+    const result: SmartSignal[] = []
+
+    goals.forEach(goal => {
+      const target = Number(goal.target || 0)
+      const saved = Number(goal.saved || 0)
+
+      if (!goal.deadline || target <= saved) return
+
+      const days = getDaysUntil(goal.deadline)
+
+      if (days < 0) {
+        result.push({
+          id: `overdue-${goal.id}`,
+          type: 'warning',
+          title: 'Target melewati deadline',
+          message: `${goal.name} sudah melewati deadline ${Math.abs(days)} hari dan belum tercapai.`,
+        })
+      } else if (days <= 7) {
+        result.push({
+          id: `deadline-${goal.id}`,
+          type: 'warning',
+          title: 'Deadline target mendekat',
+          message: `${goal.name} memiliki sisa waktu ${days} hari. Progres saat ini ${target > 0 ? Math.round((saved / target) * 100) : 0}%.`,
+        })
+      }
+    })
+
+    if (
+      previousExpense > 0 &&
+      summary.expense > previousExpense * 1.2
+    ) {
+      const increase = Math.round(
+        ((summary.expense - previousExpense) /
+          previousExpense) *
+          100
+      )
+
+      result.push({
+        id: 'expense-increase',
+        type: 'warning',
+        title: 'Pengeluaran meningkat',
+        message: `Pengeluaran periode ini naik ${increase}% dibanding periode yang sama bulan lalu.`,
+      })
+    }
+
+    if (
+      summary.expense > summary.income &&
+      summary.expense > 0
+    ) {
+      result.push({
+        id: 'negative-cashflow',
+        type: 'warning',
+        title: 'Arus kas negatif',
+        message: `Pengeluaran lebih besar ${formatRupiah(
+          summary.expense - summary.income
+        )} daripada pemasukan bulan ini.`,
+      })
+    }
+
+    if (
+      !loading &&
+      result.length === 0
+    ) {
+      result.push({
+        id: 'financial-stable',
+        type: 'success',
+        title: 'Tidak ada masalah terdeteksi',
+        message:
+          'Belum ditemukan sinyal risiko keuangan berdasarkan data yang tersedia.',
+      })
+    }
+
+    return result.sort((a, b) => {
+      const priority = {
+        warning: 0,
+        info: 1,
+        success: 2,
+      }
+
+      return priority[a.type] - priority[b.type]
+    })
+  }, [goals, previousExpense, summary, loading])
+
   const username = user.email?.split('@')[0] || 'Pengguna'
+
+  const signalConfig = {
+    checking: {
+      label: 'MEMERIKSA',
+      description: 'Memeriksa sistem...',
+      className: 'checking',
+      icon: LoaderCircle,
+    },
+    online: {
+      label: 'ALL SYSTEMS ONLINE',
+      description: 'Internet dan Supabase normal',
+      className: 'online',
+      icon: Wifi,
+    },
+    offline: {
+      label: 'OFFLINE',
+      description: 'Internet terputus',
+      className: 'offline',
+      icon: WifiOff,
+    },
+    server: {
+      label: 'SERVER ISSUE',
+      description: 'Supabase tidak merespons normal',
+      className: 'server',
+      icon: Server,
+    },
+  }[signalStatus]
+
+  const SignalIcon = signalConfig.icon
+
   if (showPropertyCRM) {
-  return (
-    <PropertyCRM
-      user={user}
-      onBack={() => setShowPropertyCRM(false)}
-    />
-  )
-}
+    return (
+      <PropertyCRM
+        user={user}
+        onBack={() => setShowPropertyCRM(false)}
+      />
+    )
+  }
 
   const modules = [
     {
@@ -182,13 +507,78 @@ export default function CommandCenter({
           </div>
         </div>
 
-        <div className="cc-user">
-          <div className="cc-avatar">
-            {username.charAt(0).toUpperCase()}
+        <div className="cc-header-right">
+          <button
+            className={`cc-signal-pill ${signalConfig.className}`}
+            onClick={() =>
+              setShowSignalDetails(value => !value)
+            }
+          >
+            <SignalIcon size={15} />
+            <span>{signalConfig.label}</span>
+          </button>
+
+          <div className="cc-user">
+            <div className="cc-avatar">
+              {username.charAt(0).toUpperCase()}
+            </div>
+            <span>{username}</span>
           </div>
-          <span>{username}</span>
         </div>
       </header>
+
+      {showSignalDetails && (
+        <div className="cc-signal-overlay">
+          <div className="cc-signal-card">
+            <div className="cc-signal-card-heading">
+              <div>
+                <span className="cc-eyebrow">
+                  SYSTEM MONITOR
+                </span>
+                <h3>Status koneksi sistem</h3>
+              </div>
+
+              <button
+                className="cc-icon-button"
+                onClick={() => setShowSignalDetails(false)}
+                aria-label="Tutup"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className={`cc-signal-status ${signalConfig.className}`}>
+              <SignalIcon size={22} />
+              <div>
+                <strong>{signalConfig.label}</strong>
+                <span>{signalConfig.description}</span>
+              </div>
+            </div>
+
+            <p className="cc-signal-detail">
+              {signalDetail}
+            </p>
+
+            <small className="cc-signal-time">
+              Pemeriksaan terakhir:{' '}
+              {signalLastCheck
+                ? signalLastCheck.toLocaleTimeString('id-ID')
+                : 'Belum ada'}
+            </small>
+
+            <button
+              className="cc-signal-refresh"
+              onClick={() => {
+                setSignalRefresh(value => value + 1)
+              }}
+              disabled={signalStatus === 'checking'}
+            >
+              <RefreshCw size={16} />
+              Periksa sekarang
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="cc-content">
         <section className="cc-welcome">
@@ -219,6 +609,71 @@ export default function CommandCenter({
           </div>
         )}
 
+        {/* SMART SIGNALS */}
+        <section className="cc-section">
+          <div className="cc-section-heading">
+            <div>
+              <h2>Smart signals</h2>
+              <p>
+                Deteksi otomatis kondisi keuangan dan target.
+              </p>
+            </div>
+
+            <span className="cc-signal-count">
+              {loading ? 'MEMERIKSA' : `${smartSignals.length} SINYAL`}
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="cc-loading">
+              <LoaderCircle size={18} />
+              Menganalisis data keuangan...
+            </div>
+          ) : (
+            <div className="cc-smart-signals">
+              {smartSignals
+                .slice(0, showAllSignals ? undefined : 3)
+                .map(signal => {
+                  const Icon =
+                    signal.type === 'warning'
+                      ? AlertTriangle
+                      : signal.type === 'success'
+                        ? CheckCircle2
+                        : Info
+
+                  return (
+                    <article
+                      key={signal.id}
+                      className={`cc-smart-signal ${signal.type}`}
+                    >
+                      <div className="cc-smart-signal-icon">
+                        <Icon size={19} />
+                      </div>
+
+                      <div className="cc-smart-signal-copy">
+                        <strong>{signal.title}</strong>
+                        <p>{signal.message}</p>
+                      </div>
+                    </article>
+                  )
+                })}
+            </div>
+          )}
+
+          {!loading && smartSignals.length > 3 && (
+            <button
+              className="cc-panel-link"
+              onClick={() => setShowAllSignals(value => !value)}
+            >
+              {showAllSignals
+                ? 'Tampilkan lebih sedikit'
+                : 'Lihat semua sinyal'}
+              <ChevronRight size={15} />
+            </button>
+          )}
+        </section>
+
+        {/* FINANCE SUMMARY */}
         <section className="cc-section">
           <div className="cc-section-heading">
             <div>
@@ -244,7 +699,9 @@ export default function CommandCenter({
               </div>
 
               <strong>
-                {loading ? 'Memuat...' : formatRupiah(summary.income)}
+                {loading
+                  ? 'Memuat...'
+                  : formatRupiah(summary.income)}
               </strong>
 
               <small>Bulan ini</small>
@@ -259,7 +716,9 @@ export default function CommandCenter({
               </div>
 
               <strong>
-                {loading ? 'Memuat...' : formatRupiah(summary.expense)}
+                {loading
+                  ? 'Memuat...'
+                  : formatRupiah(summary.expense)}
               </strong>
 
               <small>Bulan ini</small>
@@ -274,7 +733,9 @@ export default function CommandCenter({
               </div>
 
               <strong>
-                {loading ? 'Memuat...' : formatRupiah(summary.balance)}
+                {loading
+                  ? 'Memuat...'
+                  : formatRupiah(summary.balance)}
               </strong>
 
               <small>Pemasukan dikurangi pengeluaran</small>
@@ -282,6 +743,7 @@ export default function CommandCenter({
           </div>
         </section>
 
+        {/* WORKSPACE */}
         <section className="cc-section">
           <div className="cc-section-heading">
             <div>
@@ -325,6 +787,7 @@ export default function CommandCenter({
           </div>
         </section>
 
+        {/* GOALS + ACTIVITIES */}
         <div className="cc-bottom-grid">
           <section className="cc-panel">
             <div className="cc-panel-heading">
@@ -348,15 +811,18 @@ export default function CommandCenter({
                 </button>
               </div>
             ) : (
-              goals.map(goal => {
-                const percentage = goal.target > 0
-                  ? Math.min(
-                      100,
-                      Math.round(
-                        (Number(goal.saved) / Number(goal.target)) * 100
+              goals.slice(0, 5).map(goal => {
+                const percentage =
+                  Number(goal.target) > 0
+                    ? Math.min(
+                        100,
+                        Math.round(
+                          (Number(goal.saved) /
+                            Number(goal.target)) *
+                            100
+                        )
                       )
-                    )
-                  : 0
+                    : 0
 
                 return (
                   <div className="cc-goal" key={goal.id}>
@@ -366,7 +832,9 @@ export default function CommandCenter({
                     </div>
 
                     <div className="cc-progress">
-                      <div style={{ width: `${percentage}%` }} />
+                      <div
+                        style={{ width: `${percentage}%` }}
+                      />
                     </div>
 
                     <small>
