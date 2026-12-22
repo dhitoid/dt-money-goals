@@ -895,3 +895,26 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .wm-spin { animation: wm-rotation 1s linear infinite; }
 @keyframes wm-rotation { to { transform: rotate(360deg); } }
 @media (max-width: 650px) { .wm-page { padding: 14px 11px 30px; } .wm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .wm-stats article { padding: 13px; } .wm-list-panel { padding: 13px; } .wm-list-heading { align-items: flex-start; flex-direction: column; } .wm-list-heading .wm-primary { width: 100%; } .wm-website-card { align-items: flex-start; flex-wrap: wrap; padding: 11px; } .wm-website-info { flex-basis: calc(100% - 55px); } .wm-website-actions { width: 100%; justify-content: flex-end; } .wm-form-grid { grid-template-columns: 1fr; } .wm-modal { padding: 16px; } .wm-modal input, .wm-modal select, .wm-modal textarea { font-size: 16px; } }
+/* WEBSITE ASSETS: CLIENTS & DOMAINS */
+.wma-tabs { display: flex; gap: 7px; max-width: 1200px; padding: 5px; margin: 0 auto 15px; border: 1px solid #dceaf5; border-radius: 12px; background: #eaf4fc; }
+.wma-tabs button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: #71869a; font-size: 11px; font-weight: 750; }
+.wma-tabs button.active { background: #fff; color: #397db8; box-shadow: 0 2px 8px rgba(57,125,184,.08); }
+.wma-list { display: grid; gap: 10px; }
+.wma-card { display: flex; align-items: flex-start; gap: 11px; min-width: 0; padding: 13px; border: 1px solid #e3eef7; border-radius: 12px; background: #fff; }
+.wma-icon { display: grid; flex: 0 0 39px; width: 39px; height: 39px; place-items: center; border-radius: 11px; background: #e5f2fc; color: #397db8; }
+.wma-info { display: grid; flex: 1; min-width: 0; gap: 5px; }
+.wma-info > strong { color: #233b53; font-size: 13px; overflow-wrap: anywhere; }
+.wma-info > span, .wma-info > small { color: #8195a9; font-size: 10px; overflow-wrap: anywhere; }
+.wma-status { width: fit-content; padding: 4px 8px; border-radius: 20px; background: #e5f2fc; color: #397db8; font-size: 9px; font-style: normal; font-weight: 800; text-transform: capitalize; }
+.wma-status.prospect, .wma-status.expiring { background: #fff3e4; color: #b97822; }
+.wma-status.inactive, .wma-status.expired { background: #fff0ef; color: #c45d57; }
+.wma-status.active { background: #eaf8f0; color: #27845a; }
+.wma-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.wma-actions { display: flex; gap: 5px; }
+.wma-actions button { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #dceaf5; border-radius: 8px; background: #f5faff; color: #397db8; }
+.wma-actions button.danger { border-color: #f5dddd; background: #fff7f6; color: #c45d57; }
+.wma-checkbox { display: flex !important; align-items: center; gap: 9px !important; padding: 10px 12px; border: 1px solid #dceaf5; border-radius: 9px; background: #f5faff; }
+.wma-checkbox input { width: 17px; height: 17px; accent-color: #5b9bd5; }
+.wma-note { display: flex; align-items: flex-start; gap: 8px; padding: 11px; border: 1px solid #dceaf5; border-radius: 9px; background: #f0f7fc; color: #52718e; font-size: 10px; line-height: 1.6; }
+.wma-note svg { flex-shrink: 0; color: #5b9bd5; }
+@media (max-width: 560px) { .wma-card { flex-wrap: wrap; } .wma-info { flex-basis: calc(100% - 55px); } .wma-actions { width: 100%; justify-content: flex-end; } }
