@@ -181,6 +181,20 @@ function getWhatsAppUrl(phone: string | null) {
   return `https://wa.me/${number}`
 }
 
+function formatDateTimeLocal(value: string | null) {
+  if (!value) return ''
+
+  const date = new Date(value)
+
+  if (Number.isNaN(date.getTime())) return ''
+
+  const localDate = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60_000,
+  )
+
+  return localDate.toISOString().slice(0, 16)
+}
+
 const VAPID_PUBLIC_KEY = 'BI6WAjpyawaGRWWuS51wpuqeEzkkQQcU52OkrUJaFCXSR9x2Lx_XqkURwOWPuIbGXVVtBxiWyFhx6Ru4-BEOgTQ'
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -289,9 +303,7 @@ export default function PropertyCRM({
       buying_intent: lead.buying_intent || '',
       source: lead.source || 'WhatsApp',
       notes: lead.notes || '',
-      next_follow_up: lead.next_follow_up
-        ? lead.next_follow_up.slice(0, 16)
-        : '',
+      next_follow_up: formatDateTimeLocal(lead.next_follow_up),
     })
 
     setShowForm(true)
