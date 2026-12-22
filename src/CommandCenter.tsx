@@ -1,4 +1,5 @@
 import AccountSettings from './AccountSettings'
+import WebsiteManager from './WebsiteManager'
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -121,6 +122,7 @@ export default function CommandCenter({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showPropertyCRM, setShowPropertyCRM] = useState(false)
+  const [showWebsiteManager, setShowWebsiteManager] = useState(false)
   const [showAccountSettings, setShowAccountSettings] = useState(false)
 
   const [signalStatus, setSignalStatus] =
@@ -475,6 +477,15 @@ const displayName = fullName || username
     )
   }
 
+if (showWebsiteManager) {
+  return (
+    <WebsiteManager
+      user={user}
+      onBack={() => setShowWebsiteManager(false)}
+    />
+  )
+}
+
   const modules = [
     {
       title: 'Property CRM',
@@ -787,14 +798,18 @@ const displayName = fullName || username
                 className={`cc-module ${
                   item.active ? 'cc-module-active' : ''
                 }`}
-                onClick={() => {
-                  if (item.title === 'Property CRM') {
-                    setShowPropertyCRM(true)
-                  } else if (item.title === 'Finance') {
-                    onOpenFinance()
-                  }
-                }}
-                disabled={!item.active}
+onClick={() => {
+  if (item.title === 'Property CRM') {
+    setShowPropertyCRM(true)
+  } else if (item.title === 'Finance') {
+    onOpenFinance()
+  } else if (item.title === 'Website Manager') {
+    setShowWebsiteManager(true)
+  }
+}}
+disabled={
+  !item.active && item.title !== 'Website Manager'
+}
               >
                 <div className="cc-module-icon">
                   <item.icon size={21} />
