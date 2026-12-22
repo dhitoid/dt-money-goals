@@ -1,3 +1,4 @@
+import AccountSettings from './AccountSettings'
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -120,6 +121,7 @@ export default function CommandCenter({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showPropertyCRM, setShowPropertyCRM] = useState(false)
+  const [showAccountSettings, setShowAccountSettings] = useState(false)
 
   const [signalStatus, setSignalStatus] =
     useState<SignalStatus>('checking')
@@ -423,7 +425,7 @@ export default function CommandCenter({
     })
   }, [goals, previousExpense, summary, loading])
 
-  const username = user.email?.split('@')[0] || 'Pengguna'
+  const fullName =   user.user_metadata?.full_name?.trim() || ''  const username =   user.user_metadata?.username?.trim() ||   user.email?.split('@')[0] ||   'Pengguna'  const displayName = fullName || username
 
   const signalConfig = {
     checking: {
@@ -518,14 +520,29 @@ export default function CommandCenter({
             <span>{signalConfig.label}</span>
           </button>
 
-          <div className="cc-user">
+          <button
+            type="button"
+            className="cc-user cc-user-button"
+            onClick={() => setShowAccountSettings(true)}
+            aria-label="Buka pengaturan akun"
+          >
             <div className="cc-avatar">
-              {username.charAt(0).toUpperCase()}
+              {displayName.charAt(0).toUpperCase()}
             </div>
-            <span>{username}</span>
-          </div>
-        </div>
+          
+            <span>
+              <strong>{displayName}</strong>
+              <small>@{username}</small>
+            </span>
+          </button>
       </header>
+
+      {showAccountSettings && (
+        <AccountSettings
+          user={user}
+          onClose={() => setShowAccountSettings(false)}
+        />
+      )}
 
       {showSignalDetails && (
         <div className="cc-signal-overlay">
@@ -586,7 +603,7 @@ export default function CommandCenter({
             EXECUTIVE OVERVIEW
           </span>
 
-          <h1>Selamat datang, {username}.</h1>
+          <h1>Selamat datang, {displayName}.</h1>
 
           <p>
             Semua aktivitas dan keuangan dalam satu pusat kendali.
