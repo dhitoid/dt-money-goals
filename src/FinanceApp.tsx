@@ -2683,27 +2683,6 @@ export default function FinanceApp({ user }: { user: User }) {
                   Aktif
                 </span>
               </div>
-
-              <div className="setting-row">
-                <div className="setting-icon">
-                  <LogOut size={18} />
-                </div>
-
-                <div>
-                  <strong>Keluar dari akun</strong>
-                  <p>
-                    Keluar dari sesi akun DT COMMAND CENTER di perangkat ini.
-                  </p>
-                </div>
-
-                <button
-                  className="soft-btn"
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                >
-                  {loggingOut ? 'Keluar...' : 'Logout'}
-                </button>
-              </div>
             </div>
           </div>
         )}
