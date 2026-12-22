@@ -165,7 +165,6 @@ export default function FinanceApp({ user }: { user: User }) {
 
   const [cloudLoading, setCloudLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
   const [loadError, setLoadError] = useState('')
   type ConnectionStatus =
     | 'checking'
