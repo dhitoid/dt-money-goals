@@ -1,3 +1,4 @@
+import WebsiteAssets from './WebsiteAssets'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import {
@@ -109,6 +110,7 @@ export default function WebsiteManager({ user, onBack }: Props) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Website | null>(null)
   const [form, setForm] = useState<WebsiteForm>(emptyForm)
+  const [showAssets, setShowAssets] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -302,6 +304,15 @@ export default function WebsiteManager({ user, onBack }: Props) {
     await loadData()
   }
 
+  if (showAssets) {
+    return (
+      <WebsiteAssets
+        user={user}
+        onBack={() => setShowAssets(false)}
+      />
+    )
+  }
+
   return (
     <div className="wm-page">
       <header className="wm-header">
@@ -319,6 +330,13 @@ export default function WebsiteManager({ user, onBack }: Props) {
         <button className="wm-refresh" onClick={() => void loadData()}>
           <RefreshCw size={16} />
           Refresh
+        </button>
+        <button
+          className="wm-refresh"
+          onClick={() => setShowAssets(true)}
+        >
+          <Users size={16} />
+          Klien & Domain
         </button>
       </header>
 
