@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { CheckCircle2, FileImage, RefreshCw, UploadCloud, X, ScanText } from 'lucide-react'
+import { CheckCircle2, RefreshCw, UploadCloud, X, ScanText } from 'lucide-react'
 import { createWorker } from 'tesseract.js'
 import { supabase } from './lib/supabase'
 
@@ -235,6 +235,16 @@ _status: 'not_scanned', note: 'Menunggu integrasi OCR/AI. Bukti tetap harus dive
           <div className="module-access-order-top"><strong>{MODULE_LABELS[order.module_key]}</strong><span className={`module-access-status ${order.status}`}>{order.status === 'pending' ? 'Menunggu' : order.status === 'approved' ? 'Disetujui' : 'Ditolak'}</span></div>
           <strong>{money(Number(order.amount_idr))}</strong>
           <small>{new Date(order.created_at).toLocaleString('id-ID')}</small>
+          {isAdmin && order.scan_data && <div className="module-access-scan">
+            <strong>Hasil OCR: {String(order.scan_data.scan_status || 'Belum dipindai')}</strong>
+            {typeof order.scan_data.confidence === 'number' && <small>Confidence OCR: {Math.round(order.scan_data.confidence)}%</small>}
+            {Array.isArray(order.scan_data.indicators) && order.scan_data.indicators.map((item, index) => {
+              const indicator = item as { key?: string; label?: string; passed?: boolean }
+              return <small key={indicator.key || index} className={indicator.passed ? 'passed' : 'unconfirmed'}>{indicator.passed ? '✓' : '•'} {indicator.label || 'Indikator'}</small>
+            })}
+            {typeof order.scan_data.note === 'string' && <small>{order.scan_data.note}</small>}
+            {typeof order.scan_data.extracted_text === 'string' && <details><summary>Lihat teks hasil OCR</summary><p>{order.scan_data.extracted_text}</p></details>}
+          </div>}
           {isAdmin && order.status === 'pending' && <>
             {proofUrls[order.id] && <a href={proofUrls[order.id]} target="_blank" rel="noreferrer">Lihat bukti transfer</a>}
             <textarea value={adminNote} onChange={event => setAdminNote(event.target.value)} placeholder="Catatan admin (opsional)" rows={2}/>
