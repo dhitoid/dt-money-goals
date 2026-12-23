@@ -108,7 +108,7 @@ const emptyForm: LeadForm = {
   payment_method: '',
   decision_maker: '',
   buying_intent: '',
-  source: 'WhatsApp',
+  source: 'Ig',
   notes: '',
   next_follow_up: '',
 }
@@ -880,9 +880,9 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                     </span>
 
                     <span
-                      className={`crm-temperature ${lead.temperature}`}
+                      className={`crm-temperature ${getTemperature(lead.score, lead.status)}`}
                     >
-                      {lead.temperature.toUpperCase()}
+                      {getTemperature(lead.score, lead.status).toUpperCase()}
                     </span>
 
                     <small>Skor {lead.score}/100</small>
