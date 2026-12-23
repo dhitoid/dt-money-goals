@@ -938,3 +938,21 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .cc-module, .cc-stat, .cc-panel, .cc-smart-signal { transition: none !important; }
 }
+
+
+/* DT COMMAND CENTER — FINANCIAL PULSE (additive, data-derived) */
+.cc-pulse-section { margin-top: 4px; }
+.cc-pulse-live { display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid #cfe5f6; border-radius: 999px; background: #f2f9fe; color: #397db8; font-size: 9px; font-weight: 850; letter-spacing: .7px; white-space: nowrap; }
+.cc-pulse-live > span { width: 7px; height: 7px; border-radius: 50%; background: #28a66a; box-shadow: 0 0 0 3px rgba(40,166,106,.12); }
+.cc-pulse-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cc-pulse-card { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 17px; border: 1px solid #dceaf5; border-radius: 15px; background: linear-gradient(145deg, #fff, #f8fbfe); box-shadow: 0 5px 20px rgba(24,39,60,.035); }
+.cc-pulse-label { color: #71869a; font-size: 11px; font-weight: 700; }
+.cc-pulse-card > strong { color: #233b53; font-size: clamp(18px, 2.5vw, 25px); font-weight: 850; overflow-wrap: anywhere; }
+.cc-pulse-card > strong.positive { color: #27845a; }
+.cc-pulse-card > strong.negative { color: #c45d57; }
+.cc-pulse-card > small { min-height: 28px; color: #8195a9; font-size: 10px; line-height: 1.5; }
+.cc-pulse-track { height: 7px; overflow: hidden; border-radius: 999px; background: #e5eff7; }
+.cc-pulse-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5b9bd5, #9bc9ed); transition: width .25s ease; }
+.cc-pulse-track.goal > span { background: linear-gradient(90deg, #43a77a, #9bd9b7); }
+@media (max-width: 700px) { .cc-pulse-grid { grid-template-columns: 1fr; gap: 9px; } .cc-pulse-card { padding: 14px; gap: 7px; } .cc-pulse-card > small { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .cc-pulse-track > span { transition: none; } }
