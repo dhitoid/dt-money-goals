@@ -43,21 +43,22 @@ export function useModuleEntitlements(user: User) {
   const [access, setAccess] = useState<AccessRow | null>(null)
   const [accessLoading, setAccessLoading] = useState(true)
   const [accessError, setAccessError] = useState('')
-  const [, setClock] = useState(Date.now())
+  const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(Date.now()), 15000)
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
 
   const refresh = useCallback(async () => {
     setAccessLoading(true)
+    const { error: ensureError } = await supabase.rpc('ensure_module_trial_for_user')
     const { data, error } = await supabase
       .from('module_access')
       .select('trial_started_at,trial_ends_at,finance_unlocked,property_crm_unlocked,website_manager_unlocked')
       .eq('user_id', user.id)
       .maybeSingle()
-    if (error) setAccessError(error.message)
+    if (error) setAccessError(ensureError ? `${ensureError.message} · ${error.message}` : error.message)
     else {
       setAccess(data as AccessRow | null)
       setAccessError('')
@@ -74,7 +75,8 @@ export function useModuleEntitlements(user: User) {
   }, [refresh, user.id])
 
   const isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL
-  const trialActive = Boolean(access?.trial_ends_at && Date.now() < new Date(access.trial_ends_at).getTime())
+  const trialRemainingMs = access?.trial_ends_at ? Math.max(0, new Date(access.trial_ends_at).getTime() - now) : 0
+  const trialActive = trialRemainingMs > 0
   const hasAccess = useCallback((key: ModuleKey) => {
     if (isAdmin || trialActive) return true
     if (!access) return false
@@ -82,7 +84,7 @@ export function useModuleEntitlements(user: User) {
       : key === 'property_crm' ? access.property_crm_unlocked
       : access.website_manager_unlocked
   }, [access, isAdmin, trialActive])
-  return { access, accessLoading, accessError, refresh, isAdmin, trialActive, hasAccess }
+  return { access, accessLoading, accessError, refresh, isAdmin, trialActive, trialRemainingMs, hasAccess }
 }
 
 type Props = {
@@ -152,9 +154,13 @@ export default function ModuleAccessModal({ user, moduleKey, onClose, onAccessCh
           const result = await worker.recognize(file)
           const extractedText = (result.data.text || '').replace(/\s+/g, ' ').trim()
           const normalized = extractedText.toLowerCase()
-          const amountTokens = [...extractedText.matchAll(/(?:rp\s*)?\d{1,3}(?:[.,]\d{3})+(?:,\d{2})?|\b\d{5,8}\b/gi)]
-            .map(match => match[0].replace(/[^0-9]/g, ''))
-          const amountMatch = amountTokens.includes(String(MODULE_PRICES[moduleKey]))
+          const expectedAmount = String(MODULE_PRICES[moduleKey])
+          const amountMatch = [...extractedText.matchAll(/(?:rp\.?\s*)?([0-9][0-9.,]*)/gi)].some(match => {
+            let digits = (match[1] || '').replace(/[^0-9]/g, '')
+            const raw = match[1] || ''
+            if (/[.,]00$/.test(raw)) digits = digits.slice(0, -2)
+            return digits === expectedAmount
+          })
           const accountMatch = extractedText.replace(/\D/g, '').includes('0374818216')
           const transferKeyword = /transfer|berhasil|sukses|transaksi|pengirim|penerima|bca|bank/i.test(normalized)
           scanData = {
@@ -162,9 +168,9 @@ export default function ModuleAccessModal({ user, moduleKey, onClose, onAccessCh
             confidence: Math.round(result.data.confidence || 0),
             extracted_text: extractedText.slice(0, 12000),
             indicators: [
-              { key: 'amount_match', label: 'Nominal sesuai', passed: amountMatch },
-              { key: 'destination_account_match', label: 'Nomor rekening tujuan terdeteksi', passed: accountMatch },
-              { key: 'transfer_keyword_found', label: 'Kata terkait transfer terdeteksi', passed: transferKeyword },
+              { key: 'amount_match', label: amountMatch ? 'Nominal sesuai terdeteksi' : 'Nominal belum terbaca dengan yakin', passed: amountMatch },
+              { key: 'destination_account_match', label: accountMatch ? 'Nomor rekening tujuan terdeteksi' : 'Nomor rekening belum terbaca dengan yakin', passed: accountMatch },
+              { key: 'transfer_keyword_found', label: transferKeyword ? 'Kata terkait transfer terdeteksi' : 'Kata terkait transfer belum terdeteksi', passed: transferKeyword },
             ],
             note: 'Indikator OCR bukan bukti keaslian pembayaran. Admin wajib mencocokkan mutasi rekening.',
           }
@@ -240,7 +246,7 @@ _status: 'not_scanned', note: 'Menunggu integrasi OCR/AI. Bukti tetap harus dive
             {typeof order.scan_data.confidence === 'number' && <small>Confidence OCR: {Math.round(order.scan_data.confidence)}%</small>}
             {Array.isArray(order.scan_data.indicators) && order.scan_data.indicators.map((item, index) => {
               const indicator = item as { key?: string; label?: string; passed?: boolean }
-              return <small key={indicator.key || index} className={indicator.passed ? 'passed' : 'unconfirmed'}>{indicator.passed ? '✓' : '•'} {indicator.label || 'Indikator'}</small>
+              return <small key={indicator.key || index} className={indicator.passed ? 'passed' : 'unconfirmed'}>{indicator.passed ? 'TERBACA' : 'PERLU CEK'} · {indicator.label || 'Indikator'}</small>
             })}
             {typeof order.scan_data.note === 'string' && <small>{order.scan_data.note}</small>}
             {typeof order.scan_data.extracted_text === 'string' && <details><summary>Lihat teks hasil OCR</summary><p>{order.scan_data.extracted_text}</p></details>}

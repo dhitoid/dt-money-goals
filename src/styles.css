@@ -1031,3 +1031,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .module-access-scan details{margin-top:4px}
 .module-access-scan summary{cursor:pointer;color:#1769aa;font-weight:700}
 .module-access-scan details p{max-height:130px;overflow:auto;overflow-wrap:anywhere;margin:7px 0 0;padding:8px;border-radius:8px;background:#fff;white-space:normal}
+
+/* Live module trial countdown */
+.cc-module-access-state{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;flex:0 0 auto;min-width:78px}
+.cc-module-unlocked{display:inline-flex;align-items:center;border-radius:999px;padding:5px 8px;background:#e8f7ef;color:#168052;font-size:9px;font-weight:850;letter-spacing:.35px;white-space:nowrap}
+.cc-module-trial-clock{color:#2677ad;font-size:9px;font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:.25px;white-space:nowrap}
+@media(max-width:520px){.cc-module-access-state{min-width:68px}.cc-module-trial-clock{font-size:8px}}
