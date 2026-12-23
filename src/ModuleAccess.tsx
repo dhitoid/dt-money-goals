@@ -43,21 +43,22 @@ export function useModuleEntitlements(user: User) {
   const [access, setAccess] = useState<AccessRow | null>(null)
   const [accessLoading, setAccessLoading] = useState(true)
   const [accessError, setAccessError] = useState('')
-  const [, setClock] = useState(Date.now())
+  const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(Date.now()), 15000)
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
 
   const refresh = useCallback(async () => {
     setAccessLoading(true)
+    const { error: ensureError } = await supabase.rpc('ensure_module_trial_for_user')
     const { data, error } = await supabase
       .from('module_access')
       .select('trial_started_at,trial_ends_at,finance_unlocked,property_crm_unlocked,website_manager_unlocked')
       .eq('user_id', user.id)
       .maybeSingle()
-    if (error) setAccessError(error.message)
+    if (error) setAccessError(ensureError ? `${ensureError.message} · ${error.message}` : error.message)
     else {
       setAccess(data as AccessRow | null)
       setAccessError('')
@@ -74,7 +75,8 @@ export function useModuleEntitlements(user: User) {
   }, [refresh, user.id])
 
   const isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL
-  const trialActive = Boolean(access?.trial_ends_at && Date.now() < new Date(access.trial_ends_at).getTime())
+  const trialRemainingMs = access?.trial_ends_at ? Math.max(0, new Date(access.trial_ends_at).getTime() - now) : 0
+  const trialActive = trialRemainingMs > 0
   const hasAccess = useCallback((key: ModuleKey) => {
     if (isAdmin || trialActive) return true
     if (!access) return false
@@ -82,7 +84,7 @@ export function useModuleEntitlements(user: User) {
       : key === 'property_crm' ? access.property_crm_unlocked
       : access.website_manager_unlocked
   }, [access, isAdmin, trialActive])
-  return { access, accessLoading, accessError, refresh, isAdmin, trialActive, hasAccess }
+  return { access, accessLoading, accessError, refresh, isAdmin, trialActive, trialRemainingMs, hasAccess }
 }
 
 type Props = {
