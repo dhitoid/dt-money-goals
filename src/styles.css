@@ -1021,3 +1021,13 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .cc-module-locked{display:inline-flex;align-items:center;gap:5px;color:#b45309!important;font-size:10px;font-weight:800;white-space:nowrap}
 .cc-admin-payments{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:50;border:0;border-radius:99px;background:#1769aa;color:#fff;padding:11px 15px;font-size:12px;font-weight:800;box-shadow:0 8px 25px rgba(23,105,170,.25)}
 @media(max-width:520px){.module-access-modal{padding:17px;border-radius:18px}.module-access-header h2{font-size:19px}.module-access-price strong{font-size:21px}}
+
+/* Payment proof OCR review indicators */
+.module-access-scan{display:grid;gap:5px;padding:11px;border:1px solid #dceaf5;border-radius:11px;background:#f7fbff;color:#52677c;font-size:11px;line-height:1.5}
+.module-access-scan>strong{color:#29445f;font-size:11px}
+.module-access-scan small{font-size:10px}
+.module-access-scan small.passed{color:#168052;font-weight:700}
+.module-access-scan small.unconfirmed{color:#9a6a20}
+.module-access-scan details{margin-top:4px}
+.module-access-scan summary{cursor:pointer;color:#1769aa;font-weight:700}
+.module-access-scan details p{max-height:130px;overflow:auto;overflow-wrap:anywhere;margin:7px 0 0;padding:8px;border-radius:8px;background:#fff;white-space:normal}
