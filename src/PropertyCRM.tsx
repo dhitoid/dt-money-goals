@@ -114,6 +114,20 @@ const emptyForm: LeadForm = {
   next_follow_up: '',
 }
 
+const propertyTypes = ['Rumah', 'Tanah', 'Ruko', 'Apartemen', 'Kavling', 'Villa', 'Gudang', 'Lainnya'] as const
+const paymentMethods = ['Cash Keras', 'Cash Bertahap', 'KPR'] as const
+
+function parseIDNumber(value: string | number | null | undefined) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  const digits = String(value ?? '').replace(/[^0-9]/g, '')
+  return digits ? Number(digits) : 0
+}
+
+function formatIDInput(value: string | number | null | undefined) {
+  const number = parseIDNumber(value)
+  return number ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(number) : ''
+}
+
 const money = (value: number | null) =>
   value == null
     ? 'Belum ditentukan'
@@ -137,7 +151,7 @@ function calculateLeadScore(lead: {
 }) {
   let score = 0
 
-  if (Number(lead.budget) > 0) score += 20
+  if (parseIDNumber(lead.budget) > 0) score += 20
   if (lead.location?.trim()) score += 10
   if (lead.property_type?.trim()) score += 10
 
@@ -373,7 +387,7 @@ export default function PropertyCRM({
       temperature: lead.temperature || 'cold',
       status: lead.status || 'new',
       score: lead.score || 0,
-      budget: lead.budget?.toString() || '',
+      budget: formatIDInput(lead.budget),
       location: lead.location || '',
       property_type: lead.property_type || '',
       timeline: lead.timeline || '',
@@ -479,7 +493,7 @@ async function enablePushNotifications() {
       temperature: getTemperature(score, form.status),
       status: form.status,
       score,
-      budget: form.budget ? Number(form.budget) : null,
+      budget: form.budget ? parseIDNumber(form.budget) : null,
       location: form.location.trim() || null,
       property_type: form.property_type.trim() || null,
       timeline: form.timeline.trim() || null,
@@ -1155,13 +1169,13 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
             <label>
               Budget (Rp)
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={form.budget}
                 onChange={e =>
-                  setForm({ ...form, budget: e.target.value })
+                  setForm({ ...form, budget: formatIDInput(e.target.value) })
                 }
-                placeholder="Contoh: 650000000"
+                placeholder="Contoh: 650.000.000"
               />
             </label>
 
@@ -1178,13 +1192,20 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
 
             <label>
               Jenis properti
-              <input
+              <select
                 value={form.property_type}
                 onChange={e =>
                   setForm({ ...form, property_type: e.target.value })
                 }
-                placeholder="Rumah, tanah, ruko..."
-              />
+              >
+                {form.property_type && !propertyTypes.includes(form.property_type as typeof propertyTypes[number]) && (
+                  <option value={form.property_type}>Tersimpan: {form.property_type}</option>
+                )}
+                <option value="">Pilih jenis properti</option>
+                {propertyTypes.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
             </label>
 
             <label>
@@ -1294,16 +1315,20 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
 
             <label>
               Metode pembayaran
-              <input
+              <select
                 value={form.payment_method}
                 onChange={e =>
-                  setForm({
-                    ...form,
-                    payment_method: e.target.value,
-                  })
+                  setForm({ ...form, payment_method: e.target.value })
                 }
-                placeholder="Cash, KPR, cash bertahap"
-              />
+              >
+                {form.payment_method && !paymentMethods.includes(form.payment_method as typeof paymentMethods[number]) && (
+                  <option value={form.payment_method}>Tersimpan: {form.payment_method}</option>
+                )}
+                <option value="">Pilih metode pembayaran</option>
+                {paymentMethods.map(method => (
+                  <option key={method} value={method}>{method}</option>
+                ))}
+              </select>
             </label>
 
             <label>
