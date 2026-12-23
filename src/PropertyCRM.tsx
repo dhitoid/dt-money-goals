@@ -92,6 +92,8 @@ const statuses: { value: Status; label: string }[] = [
   { value: 'lost', label: 'Lost' },
 ]
 
+const leadSources = ['Ig', 'Tiktok', 'Meta', 'Facebook', 'Threads', 'Ot', 'Canvas'] as const
+
 const emptyForm: LeadForm = {
   name: '',
   phone: '',
@@ -106,7 +108,7 @@ const emptyForm: LeadForm = {
   payment_method: '',
   decision_maker: '',
   buying_intent: '',
-  source: 'WhatsApp',
+  source: 'Ig',
   notes: '',
   next_follow_up: '',
 }
@@ -161,10 +163,10 @@ function calculateLeadScore(lead: {
   return Math.min(score, 100)
 }
 
-function getTemperature(score: number): Temperature {
-  if (score >= 70) return 'hot'
-  if (score >= 40) return 'warm'
-  return 'cold'
+function getTemperature(score: number, status: Status): Temperature {
+  if (status === 'survey' || status === 'negotiation' || status === 'won') return 'hot'
+  if (status === 'lost') return 'cold'
+  return score >= 40 ? 'warm' : 'cold'
 }
 
 function getWhatsAppUrl(phone: string | null) {
@@ -400,7 +402,7 @@ async function enablePushNotifications() {
       name: form.name.trim(),
       phone: form.phone.trim() || null,
       email: form.email.trim() || null,
-      temperature: getTemperature(score),
+      temperature: getTemperature(score, form.status),
       status: form.status,
       score,
       budget: form.budget ? Number(form.budget) : null,
@@ -440,24 +442,26 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
   if (lead.status === newStatus) return
 
   const previousStatus = lead.status
+  const previousTemperature = lead.temperature
+  const nextTemperature = getTemperature(lead.score, newStatus)
 
   setLeads(current =>
     current.map(item =>
       item.id === lead.id
-        ? { ...item, status: newStatus }
+        ? { ...item, status: newStatus, temperature: nextTemperature }
         : item
     )
   )
 
   setSelected(current =>
     current?.id === lead.id
-      ? { ...current, status: newStatus }
+      ? { ...current, status: newStatus, temperature: nextTemperature }
       : current
   )
 
   const { error } = await supabase
     .from('crm_leads')
-    .update({ status: newStatus })
+    .update({ status: newStatus, temperature: nextTemperature })
     .eq('id', lead.id)
     .eq('owner_id', user.id)
 
@@ -465,14 +469,14 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
     setLeads(current =>
       current.map(item =>
         item.id === lead.id
-          ? { ...item, status: previousStatus }
+          ? { ...item, status: previousStatus, temperature: previousTemperature }
           : item
       )
     )
 
     setSelected(current =>
       current?.id === lead.id
-        ? { ...current, status: previousStatus }
+        ? { ...current, status: previousStatus, temperature: previousTemperature }
         : current
     )
 
@@ -548,7 +552,7 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
   })
 
   const hotCount = leads.filter(
-    lead => lead.temperature === 'hot',
+    lead => getTemperature(lead.score, lead.status) === 'hot',
   ).length
 
   const followUps = leads.filter(lead => {
@@ -561,7 +565,7 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
   }).length
 
   const previewScore = calculateLeadScore(form)
-  const previewTemperature = getTemperature(previewScore)
+  const previewTemperature = getTemperature(previewScore, form.status)
 
   return (
     <main className="crm-page">
@@ -763,9 +767,9 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                               </div>
 
                               <span
-                                className={`crm-temperature ${lead.temperature}`}
+                                className={`crm-temperature ${getTemperature(lead.score, lead.status)}`}
                               >
-                                {lead.temperature.toUpperCase()}
+                                {getTemperature(lead.score, lead.status).toUpperCase()}
                               </span>
                             </div>
 
@@ -876,9 +880,9 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                     </span>
 
                     <span
-                      className={`crm-temperature ${lead.temperature}`}
+                      className={`crm-temperature ${getTemperature(lead.score, lead.status)}`}
                     >
-                      {lead.temperature.toUpperCase()}
+                      {getTemperature(lead.score, lead.status).toUpperCase()}
                     </span>
 
                     <small>Skor {lead.score}/100</small>
@@ -920,7 +924,7 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                             marginRight: 5,
                           }}
                         />
-                        {lead.phone} · Buka WhatsApp
+                        {lead.phone}
                       </a>
                     ) : (
                       <span style={{ fontSize: 12, opacity: 0.6 }}>
@@ -1096,6 +1100,11 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                 >
                   {previewTemperature.toUpperCase()}
                 </span>
+                <small className="crm-temperature-hint">
+                  {form.status === 'survey' || form.status === 'negotiation' || form.status === 'won'
+                    ? 'HOT otomatis karena sudah masuk tahap survey atau setelahnya.'
+                    : 'HOT akan aktif otomatis setelah status mencapai Survey.'}
+                </small>
               </div>
 
               <div
@@ -1184,12 +1193,19 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
 
             <label>
               Sumber prospek
-              <input
+              <select
                 value={form.source}
                 onChange={e =>
                   setForm({ ...form, source: e.target.value })
                 }
-              />
+              >
+                {!leadSources.includes(form.source as typeof leadSources[number]) && form.source && (
+                  <option value={form.source}>Tersimpan: {form.source}</option>
+                )}
+                {leadSources.map(source => (
+                  <option key={source} value={source}>{source}</option>
+                ))}
+              </select>
             </label>
 
             <label>
@@ -1316,7 +1332,7 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                 <small>Skor</small>
                 <strong>
                   {selected.score}/100 ·{' '}
-                  {getTemperature(selected.score).toUpperCase()}
+                  {getTemperature(selected.score, selected.status).toUpperCase()}
                 </strong>
               </div>
             </div>
