@@ -9,6 +9,7 @@ import {
   Phone,
   MapPin,
   CalendarDays,
+  CalendarClock,
   MessageSquare,
   Pencil,
   Trash2,
@@ -239,6 +240,9 @@ export default function PropertyCRM({
   const [pushLoading, setPushLoading] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
   const [pushEnabled, setPushEnabled] = useState(false)
+  const [reminderLead, setReminderLead] = useState<Lead | null>(null)
+  const [reminderDate, setReminderDate] = useState('')
+  const [savingReminder, setSavingReminder] = useState(false)
 
   const loadLeads = useCallback(async () => {
     setLoading(true)
@@ -264,6 +268,42 @@ export default function PropertyCRM({
     void loadLeads()
   }, [loadLeads])
 
+  // Pengingat lokal berjalan saat aplikasi/PWA sedang terbuka.
+  useEffect(() => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+
+    const checkReminders = async () => {
+      const now = Date.now()
+
+      for (const lead of leads) {
+        if (!lead.next_follow_up) continue
+
+        const reminderAt = new Date(lead.next_follow_up).getTime()
+        if (!Number.isFinite(reminderAt) || reminderAt > now || now - reminderAt > 60_000) continue
+
+        const key = `dt-crm-reminder-${lead.id}-${lead.next_follow_up}`
+        if (localStorage.getItem(key)) continue
+
+        localStorage.setItem(key, 'shown')
+        try {
+          const registration = await navigator.serviceWorker.ready
+          await registration.showNotification('Pengingat Follow-up Prospek', {
+            body: `Waktunya follow-up ${lead.name}. Sumber: ${lead.source || 'Belum diisi'}.`,
+            icon: '/icons/pwa-192x192.png',
+            tag: key,
+            data: { url: '/' },
+          })
+        } catch (notificationError) {
+          console.error('Gagal menampilkan pengingat follow-up:', notificationError)
+        }
+      }
+    }
+
+    void checkReminders()
+    const timer = window.setInterval(() => void checkReminders(), 15_000)
+    return () => window.clearInterval(timer)
+  }, [leads])
+
   async function openDetails(lead: Lead) {
     setSelected(lead)
     setConversations([])
@@ -281,6 +321,40 @@ export default function PropertyCRM({
     }
 
     setConversations((data || []) as Conversation[])
+  }
+
+  function openFollowUpReminder(lead: Lead) {
+    setReminderLead(lead)
+    setReminderDate(formatDateTimeLocal(lead.next_follow_up))
+  }
+
+  async function saveFollowUpReminder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!reminderLead || !reminderDate) return
+
+    const reminderISO = new Date(reminderDate).toISOString()
+    setSavingReminder(true)
+    setError('')
+
+    const { error } = await supabase
+      .from('crm_leads')
+      .update({ next_follow_up: reminderISO })
+      .eq('id', reminderLead.id)
+      .eq('owner_id', user.id)
+
+    if (error) {
+      setError(`Pengingat gagal disimpan: ${error.message}`)
+    } else {
+      setLeads(current => current.map(lead =>
+        lead.id === reminderLead.id ? { ...lead, next_follow_up: reminderISO } : lead
+      ))
+      setSelected(current =>
+        current?.id === reminderLead.id ? { ...current, next_follow_up: reminderISO } : current
+      )
+      setReminderLead(null)
+    }
+
+    setSavingReminder(false)
   }
 
   function openNewForm() {
@@ -951,8 +1025,18 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
+                      onClick={() => openFollowUpReminder(lead)}
+                      aria-label={`Atur pengingat follow-up ${lead.name}`}
+                      title="Atur pengingat follow-up"
+                    >
+                      <CalendarClock size={16} />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => openEditForm(lead)}
                       aria-label="Edit prospek"
+                      title="Edit prospek"
                     >
                       <Pencil size={16} />
                     </button>
@@ -971,6 +1055,50 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
           })
         )}
       </section>
+
+      {reminderLead && (
+        <div className="crm-modal-backdrop" onClick={() => setReminderLead(null)}>
+          <form
+            className="crm-modal"
+            onSubmit={saveFollowUpReminder}
+            onClick={event => event.stopPropagation()}
+          >
+            <div className="crm-modal-heading">
+              <div>
+                <h2>Pengingat Follow-up</h2>
+                <p>Atur tanggal dan jam untuk {reminderLead.name}.</p>
+              </div>
+              <button type="button" onClick={() => setReminderLead(null)} aria-label="Tutup">
+                <X />
+              </button>
+            </div>
+
+            <label>
+              Tanggal dan jam pengingat
+              <input
+                type="datetime-local"
+                required
+                value={reminderDate}
+                onChange={event => setReminderDate(event.target.value)}
+              />
+            </label>
+
+            <p className="crm-muted">
+              Notifikasi akan muncul saat DT COMMAND CENTER terbuka dan izin notifikasi perangkat sudah aktif.
+            </p>
+
+            <div className="crm-modal-actions">
+              <button type="button" className="crm-secondary" onClick={() => setReminderLead(null)}>
+                Batal
+              </button>
+              <button type="submit" className="crm-primary" disabled={savingReminder || !reminderDate}>
+                {savingReminder ? <LoaderCircle className="crm-spin" /> : <Save size={17} />}
+                {savingReminder ? 'Menyimpan...' : 'Simpan Pengingat'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showForm && (
         <div className="crm-modal-backdrop">
