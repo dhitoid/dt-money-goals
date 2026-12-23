@@ -14,6 +14,7 @@ import {
   Globe,
   Info,
   LoaderCircle,
+  LockKeyhole,
   RefreshCw,
   Server,
   Sparkles,
@@ -26,6 +27,7 @@ import {
 
 import { supabase } from './lib/supabase'
 import PropertyCRM from './PropertyCRM'
+import ModuleAccessModal, { useModuleEntitlements, type ModuleKey } from './ModuleAccess'
 
 type Transaction = {
   id: string
@@ -125,6 +127,9 @@ export default function CommandCenter({
   const [showPropertyCRM, setShowPropertyCRM] = useState(false)
   const [showWebsiteManager, setShowWebsiteManager] = useState(false)
   const [showAccountSettings, setShowAccountSettings] = useState(false)
+  const [accessModalKey, setAccessModalKey] = useState<ModuleKey | null>(null)
+  const { access, accessLoading, accessError, isAdmin, trialActive, hasAccess, refresh: refreshAccess } = useModuleEntitlements(user)
+  const handleOpenFinance = () => { if (hasAccess('finance')) onOpenFinance(); else setAccessModalKey('finance') }
 
   const [signalStatus, setSignalStatus] =
     useState<SignalStatus>('checking')
@@ -545,7 +550,7 @@ const displayName = fullName || username
 
   const SignalIcon = signalConfig.icon
 
-  if (showPropertyCRM) {
+  if (showPropertyCRM && hasAccess('property_crm')) {
     return (
       <PropertyCRM
         user={user}
@@ -554,7 +559,7 @@ const displayName = fullName || username
     )
   }
 
-if (showWebsiteManager) {
+if (showWebsiteManager && hasAccess('website_manager')) {
   return (
     <WebsiteManager
       user={user}
@@ -568,19 +573,22 @@ if (showWebsiteManager) {
       title: 'Property CRM',
       description: 'Kelola prospek dan follow-up properti.',
       icon: BriefcaseBusiness,
-      active: true,
+      active: hasAccess('property_crm'),
+      accessKey: 'property_crm' as ModuleKey,
     },
     {
       title: 'Finance',
       description: 'Transaksi, laporan, dan target keuangan.',
       icon: Wallet,
-      active: true,
+      active: hasAccess('finance'),
+      accessKey: 'finance' as ModuleKey,
     },
     {
       title: 'Website Manager',
       description: 'Kelola proyek dan layanan website.',
       icon: Globe,
-      active: true,
+      active: hasAccess('website_manager'),
+      accessKey: 'website_manager' as ModuleKey,
     },
     {
       title: 'DT NFC ID',
@@ -635,6 +643,10 @@ if (showWebsiteManager) {
           </button>
         </div>
       </header>
+
+      {accessModalKey && <ModuleAccessModal user={user} moduleKey={accessModalKey} onClose={() => setAccessModalKey(null)} onAccessChanged={() => void refreshAccess()} />}
+
+      {isAdmin && <button type="button" className="cc-admin-payments" onClick={() => setAccessModalKey('finance')}>Verifikasi pembayaran</button>}
 
       {showAccountSettings && (
         <AccountSettings
@@ -810,7 +822,7 @@ if (showWebsiteManager) {
                       <div className="cc-assistant-title-row"><strong>{item.title}</strong><span>{item.priority === 'high' ? 'PRIORITAS TINGGI' : item.priority === 'medium' ? 'PERLU DIPANTAU' : 'REKOMENDASI'}</span></div>
                       <p>{item.detail}</p>
                     </div>
-                    <button type="button" className="cc-assistant-action" onClick={onOpenFinance}>{item.action}<ChevronRight size={14} /></button>
+                    <button type="button" className="cc-assistant-action" onClick={handleOpenFinance}>{item.action}<ChevronRight size={14} /></button>
                   </article>
                 ))}
               </div>
@@ -946,7 +958,7 @@ if (showWebsiteManager) {
           <div className="cc-section-heading">
             <div>
               <h2>Workspace</h2>
-              <p>Pilih modul yang ingin kamu kelola.</p>
+              <p>{isAdmin ? 'Akun administrator · seluruh modul terbuka.' : trialActive ? 'Masa uji coba aktif · seluruh modul terbuka sementara.' : access?.trial_ends_at ? 'Masa uji coba telah berakhir. Buka akses modul sesuai kebutuhan.' : accessError ? 'Status akses belum dapat dimuat. Periksa konfigurasi database.' : 'Memeriksa hak akses modul...'}</p>
             </div>
           </div>
 
@@ -959,16 +971,16 @@ if (showWebsiteManager) {
                 }`}
 onClick={() => {
   if (item.title === 'Property CRM') {
-    setShowPropertyCRM(true)
+    if (hasAccess('property_crm')) setShowPropertyCRM(true)
+    else setAccessModalKey('property_crm')
   } else if (item.title === 'Finance') {
-    onOpenFinance()
+    handleOpenFinance()
   } else if (item.title === 'Website Manager') {
-    setShowWebsiteManager(true)
+    if (hasAccess('website_manager')) setShowWebsiteManager(true)
+    else setAccessModalKey('website_manager')
   }
 }}
-disabled={
-  !item.active && item.title !== 'Website Manager'
-}
+disabled={item.title === 'DT NFC ID' || item.title === 'Planner'}
               >
                 <div className="cc-module-icon">
                   <item.icon size={21} />
@@ -979,7 +991,9 @@ disabled={
                   <span>{item.description}</span>
                 </div>
 
-                {item.active ? (
+                {item.accessKey && !item.active ? (
+                  <small className="cc-module-locked"><LockKeyhole size={13}/> {accessLoading ? 'CEK AKSES' : 'BUKA AKSES'}</small>
+                ) : item.active ? (
                   <ChevronRight size={19} />
                 ) : (
                   <small>SEGERA</small>
