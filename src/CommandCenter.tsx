@@ -120,6 +120,7 @@ export default function CommandCenter({
   const [previousExpense, setPreviousExpense] = useState(0)
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(true)
+  const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState<Date | null>(null)
   const [error, setError] = useState('')
   const [showPropertyCRM, setShowPropertyCRM] = useState(false)
   const [showWebsiteManager, setShowWebsiteManager] = useState(false)
@@ -211,6 +212,7 @@ export default function CommandCenter({
 
       setPreviousExpense(previousTotal)
       setGoals((goalResult.data || []) as Goal[])
+      setDashboardUpdatedAt(new Date())
       setLoading(false)
     }
 
@@ -751,7 +753,14 @@ if (showWebsiteManager) {
           <div className="cc-section-heading">
             <div>
               <h2>Ringkasan keuangan</h2>
-              <p>Akumulasi transaksi bulan berjalan.</p>
+              <p aria-live="polite">
+                {dashboardUpdatedAt
+                  ? `Data diperbarui pukul ${dashboardUpdatedAt.toLocaleTimeString('id-ID', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}`
+                  : 'Akumulasi transaksi bulan berjalan.'}
+              </p>
             </div>
 
             <div className="cc-heading-actions">
