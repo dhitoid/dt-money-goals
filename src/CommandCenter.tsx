@@ -133,6 +133,7 @@ export default function CommandCenter({
   const [signalRefresh, setSignalRefresh] = useState(0)
 
   const [showAllSignals, setShowAllSignals] = useState(false)
+  const [dashboardRefresh, setDashboardRefresh] = useState(0)
 
   // Load financial data
   useEffect(() => {
@@ -217,6 +218,39 @@ export default function CommandCenter({
 
     return () => {
       mounted = false
+    }
+  }, [user.id, dashboardRefresh])
+
+  // Keep dashboard summaries in sync with changes made in other modules.
+  // This is additive: if Supabase Realtime is not enabled for these tables,
+  // the manual refresh control and normal page reload remain available.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`command-center-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => setDashboardRefresh(value => value + 1)
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'goals',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => setDashboardRefresh(value => value + 1)
+      )
+      .subscribe()
+
+    return () => {
+      void supabase.removeChannel(channel)
     }
   }, [user.id])
 
@@ -720,12 +754,24 @@ if (showWebsiteManager) {
               <p>Akumulasi transaksi bulan berjalan.</p>
             </div>
 
-            <button
-              className="cc-link"
-              onClick={onOpenFinance}
-            >
-              Buka Finance <ChevronRight size={16} />
-            </button>
+            <div className="cc-heading-actions">
+              <button
+                type="button"
+                className="cc-link cc-refresh-link"
+                onClick={() => setDashboardRefresh(value => value + 1)}
+                disabled={loading}
+                aria-label="Perbarui ringkasan dashboard"
+              >
+                <RefreshCw size={14} />
+                Perbarui
+              </button>
+              <button
+                className="cc-link"
+                onClick={onOpenFinance}
+              >
+                Buka Finance <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
 
           <div className="cc-stats">
