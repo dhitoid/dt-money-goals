@@ -11,8 +11,19 @@ import {
 import { supabase } from './lib/supabase'
 import FinanceApp from './FinanceApp'
 import CommandCenter from './CommandCenter'
+import { useModuleEntitlements } from './ModuleAccess'
 
 type AuthMode = 'login' | 'register' | 'reset'
+
+function FinanceAccessRoute({ user, onBack }: { user: Session['user']; onBack: () => void }) {
+  const { accessLoading, hasAccess } = useModuleEntitlements(user)
+  useEffect(() => {
+    if (!accessLoading && !hasAccess('finance')) onBack()
+  }, [accessLoading, hasAccess, onBack])
+  if (accessLoading) return <div className="auth-loading"><LoaderCircle className="auth-spinner" size={30} /><span>Memeriksa akses Finance...</span></div>
+  if (!hasAccess('finance')) return null
+  return <FinanceApp user={user} />
+}
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -158,7 +169,7 @@ export default function App() {
             </button>
           </div>
 
-          <FinanceApp user={session.user} />
+          <FinanceAccessRoute user={session.user} onBack={() => setShowFinance(false)} />
         </div>
       )
     }
