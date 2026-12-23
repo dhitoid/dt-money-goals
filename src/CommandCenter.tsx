@@ -859,7 +859,7 @@ if (showWebsiteManager && hasAccess('website_manager')) {
               </button>
               <button
                 className="cc-link"
-                onClick={onOpenFinance}
+                onClick={handleOpenFinance}
               >
                 Buka Finance <ChevronRight size={16} />
               </button>
@@ -970,6 +970,7 @@ if (showWebsiteManager && hasAccess('website_manager')) {
                   item.active ? 'cc-module-active' : ''
                 }`}
 onClick={() => {
+  if (accessLoading) return
   if (item.title === 'Property CRM') {
     if (hasAccess('property_crm')) setShowPropertyCRM(true)
     else setAccessModalKey('property_crm')
@@ -1022,7 +1023,7 @@ disabled={item.title === 'DT NFC ID' || item.title === 'Planner'}
             ) : goals.length === 0 ? (
               <div className="cc-empty">
                 Belum ada target keuangan.
-                <button onClick={onOpenFinance}>
+                <button onClick={handleOpenFinance}>
                   Tambahkan melalui Finance
                 </button>
               </div>
@@ -1064,7 +1065,7 @@ disabled={item.title === 'DT NFC ID' || item.title === 'Planner'}
 
             <button
               className="cc-panel-link"
-              onClick={onOpenFinance}
+              onClick={handleOpenFinance}
             >
               Kelola target <ChevronRight size={15} />
             </button>
@@ -1127,7 +1128,7 @@ disabled={item.title === 'DT NFC ID' || item.title === 'Planner'}
 
             <button
               className="cc-panel-link"
-              onClick={onOpenFinance}
+              onClick={handleOpenFinance}
             >
               Lihat semua transaksi <ChevronRight size={15} />
             </button>
