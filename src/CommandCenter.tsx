@@ -104,6 +104,14 @@ const getPreviousComparableDate = (now: Date) => {
   )
 }
 
+const formatTrialClock = (milliseconds: number) => {
+  const totalSeconds = Math.ceil(milliseconds / 1000)
+  const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0')
+  const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0')
+  const seconds = String(totalSeconds % 60).padStart(2, '0')
+  return `${hours}:${minutes}:${seconds}`
+}
+
 const getDaysUntil = (dateString: string) => {
   const target = new Date(`${dateString.slice(0, 10)}T00:00:00Z`)
   const todayString = getDateString(new Date())
@@ -128,7 +136,7 @@ export default function CommandCenter({
   const [showWebsiteManager, setShowWebsiteManager] = useState(false)
   const [showAccountSettings, setShowAccountSettings] = useState(false)
   const [accessModalKey, setAccessModalKey] = useState<ModuleKey | null>(null)
-  const { access, accessLoading, accessError, isAdmin, trialActive, hasAccess, refresh: refreshAccess } = useModuleEntitlements(user)
+  const { access, accessLoading, accessError, isAdmin, trialActive, trialRemainingMs, hasAccess, refresh: refreshAccess } = useModuleEntitlements(user)
   const handleOpenFinance = () => { if (hasAccess('finance')) onOpenFinance(); else setAccessModalKey('finance') }
 
   const [signalStatus, setSignalStatus] =
@@ -995,7 +1003,11 @@ disabled={item.title === 'DT NFC ID' || item.title === 'Planner'}
                 {item.accessKey && !item.active ? (
                   <small className="cc-module-locked"><LockKeyhole size={13}/> {accessLoading ? 'CEK AKSES' : 'BUKA AKSES'}</small>
                 ) : item.active ? (
-                  <ChevronRight size={19} />
+                  <div className="cc-module-access-state">
+                    <small className="cc-module-unlocked">UNLOCKED</small>
+                    {trialActive && <small className="cc-module-trial-clock">TRIAL {formatTrialClock(trialRemainingMs)}</small>}
+                    {!trialActive && <ChevronRight size={17} />}
+                  </div>
                 ) : (
                   <small>SEGERA</small>
                 )}
