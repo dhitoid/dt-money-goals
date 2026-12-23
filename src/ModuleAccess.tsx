@@ -189,8 +189,6 @@ export default function ModuleAccessModal({ user, moduleKey, onClose, onAccessCh
         amount_idr: MODULE_PRICES[moduleKey], status: 'pending',
         proof_path: path, scan_data: scanData,
       })
-_status: 'not_scanned', note: 'Menunggu integrasi OCR/AI. Bukti tetap harus diverifikasi admin.' },
-      })
       if (orderError) {
         await supabase.storage.from('module-payment-proofs').remove([path])
         throw orderError
