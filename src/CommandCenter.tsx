@@ -378,6 +378,20 @@ export default function CommandCenter({
     }
   }, [transactions])
 
+  // Financial pulse: derived only from existing transaction and goal data.
+  const financialPulse = useMemo(() => {
+    const spendingRatio = summary.income > 0
+      ? Math.round((summary.expense / summary.income) * 100)
+      : null
+    const totalTarget = goals.reduce((sum, goal) => sum + Math.max(0, Number(goal.target || 0)), 0)
+    const totalSaved = goals.reduce((sum, goal) => sum + Math.max(0, Number(goal.saved || 0)), 0)
+    const goalProgress = totalTarget > 0
+      ? Math.min(100, Math.round((totalSaved / totalTarget) * 100))
+      : 0
+
+    return { spendingRatio, totalTarget, totalSaved, goalProgress }
+  }, [summary, goals])
+
   // Smart financial signal engine
   const smartSignals = useMemo<SmartSignal[]>(() => {
     const result: SmartSignal[] = []
@@ -833,6 +847,39 @@ if (showWebsiteManager) {
               </strong>
 
               <small>Pemasukan dikurangi pengeluaran</small>
+            </article>
+          </div>
+        </section>
+
+        {/* FINANCIAL PULSE */}
+        <section className="cc-section cc-pulse-section">
+          <div className="cc-section-heading">
+            <div>
+              <h2>Financial pulse</h2>
+              <p>Gambaran cepat efisiensi arus kas dan progres target.</p>
+            </div>
+            <span className="cc-pulse-live"><span /> LIVE DATA</span>
+          </div>
+
+          <div className="cc-pulse-grid">
+            <article className="cc-pulse-card">
+              <span className="cc-pulse-label">Rasio pengeluaran</span>
+              <strong>{loading ? '—' : financialPulse.spendingRatio === null ? 'Belum ada data' : `${financialPulse.spendingRatio}%`}</strong>
+              <div className="cc-pulse-track"><span style={{ width: `${Math.min(100, financialPulse.spendingRatio ?? 0)}%` }} /></div>
+              <small>{financialPulse.spendingRatio === null ? 'Tambahkan pemasukan untuk menghitung rasio.' : financialPulse.spendingRatio > 100 ? 'Pengeluaran melampaui pemasukan.' : 'Porsi pemasukan yang sudah digunakan.'}</small>
+            </article>
+
+            <article className="cc-pulse-card">
+              <span className="cc-pulse-label">Sisa arus kas</span>
+              <strong className={summary.balance < 0 ? 'negative' : 'positive'}>{loading ? '—' : formatRupiah(summary.balance)}</strong>
+              <small>{summary.balance < 0 ? 'Defisit berdasarkan transaksi bulan ini.' : 'Pemasukan dikurangi pengeluaran bulan ini.'}</small>
+            </article>
+
+            <article className="cc-pulse-card">
+              <span className="cc-pulse-label">Progres seluruh target</span>
+              <strong>{loading ? '—' : `${financialPulse.goalProgress}%`}</strong>
+              <div className="cc-pulse-track goal"><span style={{ width: `${financialPulse.goalProgress}%` }} /></div>
+              <small>{goals.length === 0 ? 'Belum ada target aktif.' : `${goals.length} target · ${formatRupiah(financialPulse.totalSaved)} dari ${formatRupiah(financialPulse.totalTarget)}`}</small>
             </article>
           </div>
         </section>
