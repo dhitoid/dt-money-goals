@@ -477,6 +477,33 @@ export default function CommandCenter({
     })
   }, [goals, previousExpense, summary, loading])
 
+  // Executive briefing: transparent recommendations derived from loaded data.
+  const executiveBriefing = useMemo(() => {
+    const items: Array<{ id: string; priority: 'high' | 'medium' | 'normal'; title: string; detail: string; action: string }> = []
+
+    if (summary.expense > summary.income && summary.expense > 0) {
+      items.push({ id: 'cashflow', priority: 'high', title: 'Pulihkan arus kas bulan ini', detail: `Pengeluaran melampaui pemasukan sebesar ${formatRupiah(summary.expense - summary.income)}. Tinjau transaksi non-esensial sebelum menambah komitmen baru.`, action: 'Tinjau transaksi' })
+    } else if (summary.income > 0 && summary.expense / summary.income >= 0.8) {
+      items.push({ id: 'spending', priority: 'medium', title: 'Jaga ruang kas tetap aman', detail: `Sekitar ${Math.round((summary.expense / summary.income) * 100)}% pemasukan sudah terpakai. Evaluasi pengeluaran berikutnya agar saldo tidak tertekan.`, action: 'Buka Finance' })
+    }
+
+    const urgentGoal = goals
+      .filter(goal => goal.deadline && Number(goal.target || 0) > Number(goal.saved || 0))
+      .map(goal => ({ ...goal, days: getDaysUntil(goal.deadline as string) }))
+      .filter(goal => goal.days <= 14)
+      .sort((a, b) => a.days - b.days)[0]
+
+    if (urgentGoal) {
+      items.push({ id: 'goal', priority: urgentGoal.days < 0 ? 'high' : 'medium', title: urgentGoal.days < 0 ? 'Evaluasi target yang terlambat' : 'Prioritaskan target terdekat', detail: `${urgentGoal.name} ${urgentGoal.days < 0 ? `melewati deadline ${Math.abs(urgentGoal.days)} hari` : `memiliki sisa waktu ${urgentGoal.days} hari`}. Periksa nominal dan jadwal pencapaiannya.`, action: 'Kelola target' })
+    }
+
+    if (items.length === 0) {
+      items.push({ id: 'maintain', priority: 'normal', title: 'Pertahankan ritme yang sehat', detail: transactions.length === 0 ? 'Belum ada transaksi bulan ini. Catat pemasukan dan pengeluaran agar rekomendasi berikutnya lebih akurat.' : 'Belum ada risiko utama yang terdeteksi dari transaksi dan target yang tersedia. Lanjutkan pencatatan secara konsisten.', action: 'Lihat Finance' })
+    }
+
+    return items.slice(0, 3)
+  }, [summary, goals, transactions])
+
 const fullName =
   typeof user.user_metadata?.full_name === 'string'
     ? user.user_metadata.full_name.trim()
@@ -760,6 +787,36 @@ if (showWebsiteManager) {
               <ChevronRight size={15} />
             </button>
           )}
+        </section>
+
+        {/* EXECUTIVE ASSISTANT */}
+        <section className="cc-section cc-assistant-section">
+          <div className="cc-assistant-card">
+            <div className="cc-assistant-heading">
+              <div className="cc-assistant-mark"><Sparkles size={20} /></div>
+              <div>
+                <span className="cc-assistant-eyebrow">DT INTELLIGENCE</span>
+                <h2>Executive Assistant</h2>
+                <p>Ringkasan prioritas berdasarkan data yang tersedia.</p>
+              </div>
+              <span className="cc-assistant-mode">AUTO ANALYSIS</span>
+            </div>
+            {loading ? <div className="cc-loading"><LoaderCircle size={18} /> Menyiapkan rekomendasi...</div> : (
+              <div className="cc-assistant-list">
+                {executiveBriefing.map((item, index) => (
+                  <article className={`cc-assistant-item ${item.priority}`} key={item.id}>
+                    <div className="cc-assistant-number">0{index + 1}</div>
+                    <div className="cc-assistant-copy">
+                      <div className="cc-assistant-title-row"><strong>{item.title}</strong><span>{item.priority === 'high' ? 'PRIORITAS TINGGI' : item.priority === 'medium' ? 'PERLU DIPANTAU' : 'REKOMENDASI'}</span></div>
+                      <p>{item.detail}</p>
+                    </div>
+                    <button type="button" className="cc-assistant-action" onClick={onOpenFinance}>{item.action}<ChevronRight size={14} /></button>
+                  </article>
+                ))}
+              </div>
+            )}
+            <div className="cc-assistant-footnote">Analisis otomatis berbasis transaksi dan target yang sudah tersimpan. Bukan model AI generatif.</div>
+          </div>
         </section>
 
         {/* FINANCE SUMMARY */}
