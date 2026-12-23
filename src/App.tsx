@@ -177,8 +177,8 @@ export default function App() {
         <div className="auth-brand">
           <div className="auth-logo">D</div>
           <div>
-            <strong>DT MONEY</strong>
-            <span>GOALS</span>
+            <strong>DT COMMAND</strong>
+            <span>CENTER</span>
           </div>
         </div>
 
@@ -188,7 +188,7 @@ export default function App() {
           </div>
 
           <span className="auth-eyebrow">
-            PERSONAL & BUSINESS FINANCE
+            PERSONAL & BUSINESS WORKSPACE
           </span>
 
           <h1>
@@ -201,9 +201,9 @@ export default function App() {
 
           <p>
             {mode === 'login'
-              ? 'Login untuk mengakses dashboard keuanganmu.'
+              ? 'Satu pusat kendali untuk keuangan, CRM properti, dan operasional website.'
               : mode === 'register'
-                ? 'Buat akun untuk mulai mengelola keuangan.'
+                ? 'Buat akun untuk mulai menggunakan DT COMMAND CENTER.'
                 : 'Masukkan email untuk menerima tautan reset password.'}
           </p>
         </div>
