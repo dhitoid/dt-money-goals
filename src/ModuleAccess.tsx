@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { CheckCircle2, Clock3, FileImage, LockKeyhole, RefreshCw, UploadCloud, X } from 'lucide-react'
+import { CheckCircle2, FileImage, RefreshCw, UploadCloud, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 export type ModuleKey = 'finance' | 'property_crm' | 'website_manager'
