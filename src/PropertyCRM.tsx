@@ -903,6 +903,21 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                     }}
                   >
                     <span>{money(lead.budget)}</span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        width: 'fit-content',
+                        padding: '4px 9px',
+                        borderRadius: 999,
+                        background: 'rgba(37, 99, 235, 0.09)',
+                        color: '#2563eb',
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Sumber: {lead.source?.trim() || 'Belum diisi'}
+                    </span>
 
                     {whatsappUrl ? (
                       <a
@@ -1306,6 +1321,11 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
                 ) : (
                   <strong>{selected.phone || '-'}</strong>
                 )}
+              </div>
+
+              <div>
+                <small>Sumber Prospek</small>
+                <strong>{selected.source?.trim() || 'Belum diisi'}</strong>
               </div>
 
               <div>
