@@ -42,6 +42,12 @@ export function useModuleEntitlements(user: User) {
   const [access, setAccess] = useState<AccessRow | null>(null)
   const [accessLoading, setAccessLoading] = useState(true)
   const [accessError, setAccessError] = useState('')
+  const [, setClock] = useState(Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const refresh = useCallback(async () => {
     setAccessLoading(true)
