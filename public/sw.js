@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dt-money-goals-v3'
+const CACHE_NAME = 'dt-command-center-v4'
 
 const APP_FILES = [
   '/',
@@ -7,28 +7,25 @@ const APP_FILES = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(APP_FILES)
-    })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES))
   )
 })
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys
-          .filter(key => key.startsWith('dt-money-goals-') && key !== CACHE_NAME)
-          .map(key => caches.delete(key))
-      )
-    }).then(() => self.clients.claim())
+    caches.keys().then(keys => Promise.all(
+      keys
+        .filter(key =>
+          (key.startsWith('dt-money-goals-') || key.startsWith('dt-command-center-')) &&
+          key !== CACHE_NAME
+        )
+        .map(key => caches.delete(key))
+    )).then(() => self.clients.claim())
   )
 })
 
 self.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') {
-    self.skipWaiting()
-  }
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
 self.addEventListener('fetch', event => {
@@ -37,34 +34,23 @@ self.addEventListener('fetch', event => {
   if (
     request.method !== 'GET' ||
     new URL(request.url).origin !== self.location.origin
-  ) {
-    return
-  }
+  ) return
 
   event.respondWith(
     fetch(request)
       .then(response => {
         if (response.ok) {
           const copy = response.clone()
-
-          caches.open(CACHE_NAME).then(cache => {
-            cache.put(request, copy)
-          })
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy))
         }
-
         return response
       })
       .catch(async () => {
         const cached = await caches.match(request)
-
         if (cached) return cached
-
         if (request.mode === 'navigate') {
-          return (
-            await caches.match('/index.html')
-          ) || Response.error()
+          return (await caches.match('/index.html')) || Response.error()
         }
-
         return Response.error()
       })
   )
@@ -84,12 +70,11 @@ self.addEventListener('push', event => {
   }
 
   const title = data.title || 'DT COMMAND CENTER'
-
   const options = {
-    body: data.body || 'Waktunya follow-up prospek.',
+    body: data.body || 'Ada aktivitas yang perlu diperiksa.',
     icon: '/icons/pwa-512x512.png',
     badge: '/icons/pwa-512x512.png',
-    tag: data.tag || 'dt-followup',
+    tag: data.tag || 'dt-command-center',
     data: {
       url: data.url || '/',
       leadId: data.leadId || null,
@@ -97,29 +82,21 @@ self.addEventListener('push', event => {
     renotify: false,
   }
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  )
+  event.waitUntil(self.registration.showNotification(title, options))
 })
 
 // Membuka aplikasi saat notifikasi ditekan
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-
   const url = event.notification.data?.url || '/'
 
   event.waitUntil(
-    self.clients.matchAll({
-      type: 'window',
-      includeUncontrolled: true,
-    }).then(clients => {
-      for (const client of clients) {
-        if ('focus' in client) {
-          return client.focus().then(() => client.navigate(url))
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(clients => {
+        for (const client of clients) {
+          if ('focus' in client) return client.focus().then(() => client.navigate(url))
         }
-      }
-
-      return self.clients.openWindow(url)
-    })
+        return self.clients.openWindow(url)
+      })
   )
 })
