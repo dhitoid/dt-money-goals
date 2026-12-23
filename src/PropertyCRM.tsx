@@ -184,6 +184,15 @@ function getTemperature(score: number, status: Status): Temperature {
   return score >= 40 ? 'warm' : 'cold'
 }
 
+function normalizeIndonesianPhone(value: string | null | undefined) {
+  const digits = String(value ?? '').replace(/\\D/g, '')
+  if (!digits) return ''
+  if (digits.startsWith('62')) return '0' + digits.slice(2)
+  if (digits.startsWith('0')) return digits
+  if (digits.startsWith('8')) return '0' + digits
+  return digits
+}
+
 function getWhatsAppUrl(phone: string | null) {
   if (!phone) return null
 
@@ -401,7 +410,7 @@ export default function PropertyCRM({
 
     setForm({
       name: lead.name || '',
-      phone: lead.phone || '',
+      phone: normalizeIndonesianPhone(lead.phone),
       email: lead.email || '',
       temperature: lead.temperature || 'cold',
       status: lead.status || 'new',
@@ -507,7 +516,7 @@ async function enablePushNotifications() {
     const payload = {
       owner_id: user.id,
       name: form.name.trim(),
-      phone: form.phone.trim() || null,
+      phone: normalizeIndonesianPhone(form.phone) || null,
       email: form.email.trim() || null,
       temperature: getTemperature(score, form.status),
       status: form.status,
@@ -1167,7 +1176,7 @@ async function updateLeadStatus(lead: Lead, newStatus: Status) {
               <input
                 value={form.phone}
                 onChange={e =>
-                  setForm({ ...form, phone: e.target.value })
+                  setForm({ ...form, phone: normalizeIndonesianPhone(e.target.value) })
                 }
                 placeholder="08xxxxxxxxxx"
               />
