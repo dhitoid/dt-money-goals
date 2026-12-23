@@ -1,15 +1,15 @@
 {
   "id": "/",
   "name": "DT COMMAND CENTER",
-  "short_name": "DT COMMAND CENTER",
-  "description": "Smart Personal & Business Command Management",
+  "short_name": "DT COMMAND",
+  "description": "Pusat kendali personal dan bisnis: keuangan, CRM properti, dan pengelolaan website.",
   "lang": "id",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#101a35",
-  "theme_color": "#101a35",
+  "orientation": "any",
+  "background_color": "#f5f7fb",
+  "theme_color": "#f5f7fb",
   "icons": [
     {
       "src": "/icons/pwa-512x512.png",
