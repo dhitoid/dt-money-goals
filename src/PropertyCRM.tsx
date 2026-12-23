@@ -298,7 +298,6 @@ export default function PropertyCRM({
         const key = `dt-crm-reminder-${lead.id}-${lead.next_follow_up}`
         if (localStorage.getItem(key)) continue
 
-        localStorage.setItem(key, 'shown')
         try {
           const registration = await navigator.serviceWorker.ready
           await registration.showNotification('Pengingat Follow-up Prospek', {
@@ -307,6 +306,26 @@ export default function PropertyCRM({
             tag: key,
             data: { url: '/' },
           })
+
+          // Reset jadwal setelah notifikasi berhasil ditampilkan.
+          const { error: resetError } = await supabase
+            .from('crm_leads')
+            .update({ next_follow_up: null })
+            .eq('id', lead.id)
+            .eq('owner_id', user.id)
+
+          if (resetError) {
+            console.error('Notifikasi muncul, tetapi jadwal follow-up gagal direset:', resetError)
+            continue
+          }
+
+          localStorage.setItem(key, 'shown')
+          setLeads(current => current.map(item =>
+            item.id === lead.id ? { ...item, next_follow_up: null } : item
+          ))
+          setSelected(current =>
+            current?.id === lead.id ? { ...current, next_follow_up: null } : current
+          )
         } catch (notificationError) {
           console.error('Gagal menampilkan pengingat follow-up:', notificationError)
         }
